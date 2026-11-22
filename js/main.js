@@ -220,7 +220,9 @@ subscribe(scheduleRerender);
 // così finché non riaprivi l'app; di solito il Wi-Fi si sta ancora collegando o il telefono ha cambiato rete):
 // si riprova da soli, prima presto e poi più di rado finché l'app è aperta, subito quando il telefono dice che
 // la rete è tornata e a ogni ritorno nell'app. Riuscito il caricamento, si richiedono anche le immagini.
-const RETRY_S = [3, 8, 20, 45, 90];
+// Dal 22/11/2026 si riprova al massimo ogni 30 s (prima 90) e ogni richiesta a GitHub ha un tempo massimo
+// (js/github.js): una richiesta appesa non blocca più i tentativi.
+const RETRY_S = [3, 8, 15, 30];
 let retryTimer = null;
 let retryN = 0;
 let pulling = null;

@@ -44,26 +44,49 @@ export function b64decode(b64) {
 
 const url = (path) => `${API}/repos/${OWNER}/${DATA_REPO}/contents/${path}`;
 
-async function failure(r) {
+// Tempo massimo per una richiesta (22/11/2026: «Load failed» per più di un minuto con la rete di casa buona).
+// Senza, una connessione rimasta morta (cambio di rete, telefono appena sbloccato) lascia la richiesta appesa
+// finché Safari non la chiude, e i tentativi automatici aspettano proprio quella: l'app sembra bloccata.
+// Con il limite la richiesta fallisce presto e la successiva parte su una connessione nuova. Il tempo vale
+// fino alla fine della risposta, non solo per le intestazioni.
+const TIMEOUT_GET = 15000;
+const TIMEOUT_PUT = 25000;
+
+async function request(u, opts, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(u, { ...opts, signal: ctl.signal });
+    const text = await r.text();
+    return { r, text };
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new GhError(0, 'GitHub non risponde');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function failure(r, text) {
   let msg = `GitHub ha risposto ${r.status}`;
-  try { const j = await r.json(); if (j.message) msg += `: ${j.message}`; } catch { /* niente */ }
+  try { const j = JSON.parse(text); if (j.message) msg += `: ${j.message}`; } catch { /* niente */ }
   return new GhError(r.status, msg);
 }
 
 // Restituisce { sha, data } oppure { sha: null, data: null } se il file non esiste.
 export async function ghGet(path) {
-  const r = await fetch(`${url(path)}?ref=${BRANCH}&t=${Date.now()}`, { headers: headers(), cache: 'no-store' });
+  const { r, text: body } = await request(`${url(path)}?ref=${BRANCH}&t=${Date.now()}`, { headers: headers(), cache: 'no-store' }, TIMEOUT_GET);
   if (r.status === 404) return { sha: null, data: null };
-  if (!r.ok) throw await failure(r);
-  const j = await r.json();
+  if (!r.ok) throw failure(r, body);
+  const j = JSON.parse(body);
   let text;
   if (j.encoding === 'base64' && j.content) {
     text = b64decode(j.content);
   } else {
     // File oltre 1 MB: l'API non include il contenuto, va chiesto in formato grezzo.
-    const r2 = await fetch(`${url(path)}?ref=${BRANCH}&t=${Date.now()}`, { headers: headers('application/vnd.github.raw+json'), cache: 'no-store' });
-    if (!r2.ok) throw await failure(r2);
-    text = await r2.text();
+    const { r: r2, text: t2 } = await request(`${url(path)}?ref=${BRANCH}&t=${Date.now()}`, { headers: headers('application/vnd.github.raw+json'), cache: 'no-store' }, TIMEOUT_GET);
+    if (!r2.ok) throw failure(r2, t2);
+    text = t2;
   }
   return { sha: j.sha, data: text.trim() ? JSON.parse(text) : null };
 }
@@ -72,14 +95,14 @@ export async function ghGet(path) {
 export async function ghPut(path, text, sha, message) {
   const body = { message, content: b64encode(text), branch: BRANCH };
   if (sha) body.sha = sha;
-  const r = await fetch(url(path), {
+  const { r, text: res } = await request(url(path), {
     method: 'PUT',
     headers: { ...headers(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     cache: 'no-store',
-  });
-  if (!r.ok) throw await failure(r);
-  const j = await r.json();
+  }, TIMEOUT_PUT);
+  if (!r.ok) throw failure(r, res);
+  const j = JSON.parse(res);
   return j.content.sha;
 }
 
