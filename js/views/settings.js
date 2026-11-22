@@ -1,11 +1,11 @@
 import { html, icon, toast, confirmSheet, statusLabel, today } from '../ui.js';
-import { S, pull, flush, refreshMeta, saveConfig, forgetDevice, hasGhToken, lib, metaOf } from '../store.js';
+import { S, pull, flush, refreshMeta, saveConfig, forgetDevice, hasGhToken, lib, metaOf, storageUsage } from '../store.js';
 import { tm, tmdbToken } from '../tmdb.js';
 import { OWNER, DATA_REPO, BACKUP_REPO, serialize } from '../github.js';
 import { watchedCount, isAnime } from '../derive.js';
 import { letterboxdCsv, simklCsv, ensureTvIds, tvIdsMissing, exportName } from '../export.js';
 
-export const VERSION = '48';
+export const VERSION = '49';
 let busy = false;
 let note = '';
 let simklJob = null; // { done, total } mentre prepara il file per Simkl
@@ -63,6 +63,8 @@ export function renderSettings() {
   const L = lib();
   const n = Object.keys(L?.items || {}).length;
   const eps = Object.values(L?.items || {}).reduce((a, it) => a + (it.type === 'tv' ? watchedCount(it, { specials: true }) : 0), 0);
+  const mem = storageUsage();
+  const mb = (b) => (b / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 2 });
   return html`
   <header class="page-top">
     ${gh ? html`<button class="icon-btn back" data-act="back" aria-label="Indietro">${icon.back}</button>` : ''}
@@ -94,6 +96,7 @@ export function renderSettings() {
   <section class="set-sec">
     <h2>Dati</h2>
     <p class="muted">${n} titoli, ${eps.toLocaleString('it-IT')} episodi visti, ${Object.keys(S.meta.items).length} schede TMDB in cache.</p>
+    <p class="muted small ${S.storageFull ? 'bad' : ''}">Memoria del telefono: ${mb(mem.mine + mem.other)} MB usati su circa 5 (app ${mb(mem.mine)}${mem.other ? `, altri tuoi siti ${mb(mem.other)}` : ''}).${S.storageFull ? ' Piena.' : ''}</p>
     <button class="btn ghost wide" data-act="set-meta" ${S.metaJob ? 'disabled' : ''}>${S.metaJob ? `Aggiorno da TMDB: ${S.metaJob.done} di ${S.metaJob.total}` : 'Aggiorna tutti i dati da TMDB'}</button>
   </section>
   <section class="set-sec">

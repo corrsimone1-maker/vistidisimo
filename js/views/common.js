@@ -65,11 +65,18 @@ export function backButton() {
   return html`<button class="icon-btn back" data-act="back" aria-label="Indietro">${icon.back}</button>`;
 }
 
+export function storageBanner() {
+  if (!S.storageFull) return '';
+  return html`<div class="banner bad"><span>${S.ops.length
+    ? 'Memoria del telefono piena: tieni aperta l’app finché le modifiche non sono su GitHub.'
+    : 'Memoria del telefono piena: l’app non riesce a tenere una copia della libreria sul telefono. Su GitHub è tutto salvato.'}</span></div>`;
+}
+
 export function syncBanner() {
-  if (S.sync.state !== 'error') return '';
+  if (S.sync.state !== 'error') return storageBanner();
   // rete: niente da fare in Impostazioni, l'app riprova da sola (main.js)
-  if (S.sync.net) return html`<div class="banner bad"><span>${S.sync.msg}</span></div>`;
-  return html`<a class="banner bad" href="#/impostazioni"><span>${S.sync.msg}</span><b>Apri Impostazioni</b></a>`;
+  if (S.sync.net) return html`${storageBanner()}<div class="banner bad"><span>${S.sync.msg}</span></div>`;
+  return html`${storageBanner()}<a class="banner bad" href="#/impostazioni"><span>${S.sync.msg}</span><b>Apri Impostazioni</b></a>`;
 }
 
 export function metaBanner() {

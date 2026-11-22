@@ -9,11 +9,53 @@ import { tmdbToken, fetchDetails, metaFromDetails, pool } from './tmdb.js';
 import { airedCount, watchedCount, isAbsolute, epRange, nextEpisode, isEnded } from './derive.js';
 import { today, statusLabel } from './ui.js';
 
+// Memoria del telefono (22/11/2026). localStorage è piccolo (circa 5 MB per sito, e questo sito è lo stesso di
+// giochidisimo e degli altri di Simo su GitHub Pages) e quando finisce setItem lancia un errore: prima l'app lo
+// ignorava e non diceva niente, anche per la coda delle modifiche non ancora su GitHub.
+// Ora: le chiavi importanti, se non c'è posto, fanno spazio buttando le cache che si possono rifare da internet
+// (dalla più pesante); se nemmeno così c'è posto compare un avviso rosso in Home (`S.storageFull`).
+// Le cache, se non c'è posto, non si salvano e basta (si rifanno alla prossima volta).
+const CRITICAL = new Set(['vds.ops', 'vds.base', 'vds.meta']);
+const DISPOSABLE = ['vds.wd', 'vds.col.tm', 'vds.mal.node', 'vds.col.cast', 'vds.col.tt', 'vds.sagas', 'vds.mal.fr', 'vds.mal.map', 'vds.mal.ro', 'vds.filler'];
+const failed = new Set(); // chiavi importanti che non si sono riuscite a salvare
+
+function markStorage(k, ok) {
+  if (ok) failed.delete(k); else failed.add(k);
+  const full = failed.size > 0;
+  if (S.storageFull !== full) { S.storageFull = full; notify(); }
+}
+
 const LS = {
   get(k, fallback = null) { try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  set(k, v) {
+    let text;
+    try { text = JSON.stringify(v); } catch { return false; }
+    const important = CRITICAL.has(k);
+    try { localStorage.setItem(k, text); if (important) markStorage(k, true); return true; } catch { /* spazio finito */ }
+    if (!important) return false;
+    for (const c of DISPOSABLE) {
+      try { if (localStorage.getItem(c) == null) continue; localStorage.removeItem(c); console.warn('memoria piena: tolta la copia', c); } catch { continue; }
+      try { localStorage.setItem(k, text); markStorage(k, true); return true; } catch { /* ancora niente posto */ }
+    }
+    markStorage(k, false);
+    return false;
+  },
   del(k) { try { localStorage.removeItem(k); } catch { /* niente */ } },
 };
+
+// Quanto occupa la memoria del sito, in byte (UTF-16: due per carattere, come lo contano i browser più severi):
+// `mine` = quello dell'app (chiavi vds.), `other` = gli altri siti di Simo sullo stesso indirizzo.
+export function storageUsage() {
+  let mine = 0; let other = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      const n = (k.length + (localStorage.getItem(k) || '').length) * 2;
+      if (k.startsWith('vds.')) mine += n; else other += n;
+    }
+  } catch { /* niente */ }
+  return { mine, other };
+}
 
 export const S = {
   base: null, baseSha: null,
@@ -23,6 +65,7 @@ export const S = {
   sync: { state: 'idle', msg: '' },
   metaJob: null, // { done, total }
   loaded: false,
+  storageFull: false, // una chiave importante non si è riuscita a salvare sul telefono (memoria piena)
   lastFetch: 0,
   lastSaved: null,
   rev: 0, // cresce a ogni cambiamento della libreria (che si modifica sul posto): per chi tiene dei calcoli
