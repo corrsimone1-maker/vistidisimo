@@ -191,7 +191,13 @@ function makeMocks(libPath, { animeKeys = new Set(), newSeasons = false, countri
         film(900006, 'Mediometraggio di 41 minuti', '2001-01-01', 'Director'),
         film(900007, 'Dietro le quinte', '2015-01-01', 'Director', true),
       ];
+      if (Number(m[1]) === 779) crew.length = 0;
       body = m[2] ? { id: Number(m[1]), crew, cast: [] } : { id: Number(m[1]), name: Number(m[1]) === 777 ? 'Regista Finta' : 'Altro Autore', movie_credits: { crew, cast: [] } };
+    }
+    else if (p === '/search/person') {
+      // ricerca di un regista: un omonimo che non ha mai diretto (id 779) non deve comparire
+      const q = (u.searchParams.get('query') || '').toLowerCase();
+      body = { results: [{ id: 779, name: 'Attore Finto' }, { id: 777, name: 'Regista Finta' }].filter((x) => x.name.toLowerCase().includes(q)) };
     }
     else if (p === '/configuration') body = { images: {} };
     else if (p === '/trending/all/week' || p === '/search/multi') {

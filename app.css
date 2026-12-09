@@ -401,6 +401,25 @@ svg { width: 22px; height: 22px; flex: none; }
 .d-head { display: grid; grid-template-columns: 108px 1fr; gap: 14px; align-items: end; padding: 0 var(--gut); margin-top: -86px; position: relative; z-index: 1; }
 .d-poster { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--velluto-2); box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(201, 179, 255, .12); }
 .d-poster img { width: 100%; height: 100%; object-fit: cover; }
+/* copertina in grande tenendo premuto (js/views/zoom.js) */
+.detail .d-poster, .detail .pc-img { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.detail .zoom-press { transform: scale(.95); transition-delay: .08s; }
+.detail .pc { -webkit-user-drag: none; }
+.zm { position: fixed; inset: 0; z-index: 65; touch-action: none; cursor: pointer; }
+.zm-bg {
+  position: absolute; inset: 0; background: rgba(8, 5, 16, .55);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  opacity: 0; transition: opacity .3s;
+}
+.zm.in .zm-bg { opacity: 1; }
+.zm-card {
+  position: absolute; overflow: hidden; border-radius: 18px; transform-origin: 0 0; will-change: transform;
+  background: var(--velluto-2);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .65), 0 0 0 1px rgba(201, 179, 255, .22), 0 0 40px rgba(201, 179, 255, .16);
+}
+.zm-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.zm-card .zm-hi { opacity: 0; transition: opacity .2s; }
+.zm-card .zm-hi.ok { opacity: 1; }
 .d-titles h1 { margin: 0; font: 700 21px/1.15 var(--f-disp); letter-spacing: -.035em; overflow-wrap: anywhere; }
 .d-orig { margin: 4px 0 0; font-size: 12.5px; color: var(--testo-3); font-weight: 600; }
 .d-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
@@ -730,6 +749,10 @@ p.rp-ov { margin: 8px 0 0; font-size: 13.5px; }
 .pz-label i { width: 7px; height: 7px; border-radius: 50%; background: var(--sospeso); box-shadow: 0 0 6px var(--sospeso); }
 .pz-list { display: flex; flex-direction: column; gap: 2px; }
 .pz-pick { margin-top: 10px; }
+/* ricerca di un regista: altezza fissa, così la casella non si sposta mentre arrivano i risultati */
+.pz-dirs { margin-top: 10px; height: 52vh; overflow-y: auto; overscroll-behavior: contain; flex-wrap: nowrap; }
+.pz-item.pz-dir { flex: none; min-height: 50px; }
+.pz-item.pz-dir small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--testo-3); font-weight: 600; }
 .pz-row { display: flex; align-items: center; gap: 2px; }
 .pz-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 6px; border-radius: 12px; text-align: left; }
 .pz-item:active { background: var(--velluto-2); }

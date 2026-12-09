@@ -20,6 +20,8 @@ Le serie e i film che ho visto. Web app personale (GitHub Pages) che sostituisce
 - **Ripasso**: gli episodi già visti di una stagione, uno dopo l'altro con immagine e trama, per ricordarsi dove eravamo rimasti. Dopo una pausa lunga la pagina della serie lo propone da sola.
 - **Registi**: nella pagina di un film tocca il nome del regista per vedere tutti i suoi film, dal più recente, senza cortometraggi, con quelli che hai già visto.
 - **Collezione**: nella pagina di ogni serie e film, tutto quello che è collegato in ordine di uscita — la saga, seguiti, prequel, spin-off e franchise (da [Wikidata](https://www.wikidata.org)), i titoli con lo stesso nome («Vis a vis» → «Vis a vis: El oasis»), per gli anime film, OVA, speciali e spin-off (da [MyAnimeList](https://myanimelist.net) tramite [Jikan](https://jikan.moe): spento dal 4/11/2026, perché l'API pubblica di Jikan è stata chiusa il 1° ottobre 2026) — più i collegamenti fatti a mano.
+- **Cerca un regista**: dal menu ≡ della Libreria, per nome, senza passare da un suo film.
+- **Copertina in grande**: nella pagina di una serie o di un film tieni premuto su una copertina; un tocco ovunque la richiude.
 - **Saghe**: dal menu ≡ della Libreria, «Saghe» elenca quelle dei tuoi film con la percentuale vista.
 - **Nuova stagione**: quando esce una stagione nuova di una serie che segui, all'apertura compare una finestra (una volta sola).
 - **Mancano** e **Trailer**: nella pagina di una serie quanti episodi e quanto tempo mancano; il trailer di TMDB, se c'è.

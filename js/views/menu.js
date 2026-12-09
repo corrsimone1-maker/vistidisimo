@@ -1,10 +1,10 @@
 // Menu ≡ in alto a destra nella Libreria: «Segna dove mi sono fermato» (titolo → episodio →
-// minuto), «Saghe» (porta a #/saghe) e i titoli lasciati a metà, ognuno con la × per toglierlo. Le voci
+// minuto), «Saghe» (porta a #/saghe), «Cerca un regista» (porta a #/persona/<id>) e i titoli lasciati a metà, ognuno con la × per toglierlo. Le voci
 // nuove si aggiungono qui.
 import { html, icon, img, openSheet, toast, fmtClock, parseClock, statusLabel } from '../ui.js';
 import { lib, item, metaOf } from '../store.js';
 import { seasons, epRange, isWatched, isAired, nextEpisode, byLast, isAnime } from '../derive.js';
-import { genericName } from '../tmdb.js';
+import { genericName, searchDirectors, tmdbToken } from '../tmdb.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
 import { titleOf } from './common.js';
@@ -86,6 +86,7 @@ function pauseSheet(start) {
           <div class="opt-list">
             <button class="opt act-opt" data-m="pick">${icon.bookmark}Segna dove mi sono fermato</button>
             <button class="opt act-opt" data-m="saghe">${icon.saga}Saghe</button>
+            <button class="opt act-opt" data-m="registi">${icon.search}Cerca un regista</button>
           </div>
           ${list.length ? html`
             <p class="sheet-label pz-label"><i></i>In sospeso</p>
@@ -122,6 +123,40 @@ function pauseSheet(start) {
           <div class="pz-list pz-pick">${pickRows()}</div>`);
         const inp = $('[data-pz-q]');
         inp.addEventListener('input', () => { st.q = inp.value; $('.pz-pick').innerHTML = String(pickRows()); });
+      };
+
+      // ---------- ricerca di un regista ----------
+      let dirTimer = null;
+      let dirSeq = 0;
+      const note = (text) => html`<p class="muted pz-none">${text}</p>`;
+      const findDirectors = (q) => {
+        clearTimeout(dirTimer);
+        const seq = ++dirSeq;
+        const show = (content) => { const box = $('.pz-dirs'); if (!closed && seq === dirSeq && box) box.innerHTML = String(content); };
+        if (q.length < 2) { show(''); return; }
+        if (!tmdbToken()) { show(note('Manca la chiave TMDB')); return; }
+        dirTimer = setTimeout(() => {
+          show(note('Cerco…'));
+          searchDirectors(q)
+            .then((list) => show(list.length ? html`${list.map((p) => html`<button class="pz-item pz-dir" data-m="director" data-id="${p.id}">
+              <span class="pz-txt"><b>${p.name}</b><small>${p.films.join(' · ')}</small></span>
+            </button>`)}` : note('Nessun regista')))
+            .catch((e) => show(note(e.message)));
+        }, 350);
+      };
+      const paintDirectors = () => {
+        clearTimeout(dirTimer); dirSeq += 1; // una ricerca di prima non deve riempire la casella vuota
+        root.innerHTML = String(html`
+          <div class="pz-head">
+            <button class="icon-btn back" data-m="menu" aria-label="Indietro">${icon.back}</button>
+            <h3 class="sheet-title">Cerca un regista</h3>
+          </div>
+          <label class="search-box">${icon.search}<input type="search" data-pz-d placeholder="Nome del regista" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+          <div class="pz-list pz-dirs"></div>`);
+        const inp = $('[data-pz-d]');
+        inp.addEventListener('input', () => findDirectors(inp.value.trim()));
+        inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') inp.blur(); });
+        inp.focus(); // dentro il tocco, se no Safari su iPhone non apre la tastiera
       };
 
       // ---------- episodio e minuto ----------
@@ -193,7 +228,7 @@ function pauseSheet(start) {
         paintSave();
       };
 
-      const paint = () => { if (st.view === 'pick') paintPick(); else if (st.view === 'edit') paintEdit(); else paintMenu(); };
+      const paint = () => { if (st.view === 'pick') paintPick(); else if (st.view === 'edit') paintEdit(); else if (st.view === 'registi') paintDirectors(); else paintMenu(); };
       const go = (view, patch = {}) => { Object.assign(st, patch, { view }); paint(); sheet.scrollTop = 0; };
 
       const startEdit = (key, from) => {
@@ -235,6 +270,8 @@ function pauseSheet(start) {
           case 'menu': go('menu'); break;
           case 'saghe': close(); location.hash = '#/saghe'; break;
           case 'pick': go('pick', { q: '' }); break;
+          case 'registi': go('registi'); break;
+          case 'director': close(); location.hash = `#/persona/${b.dataset.id}`; break;
           case 'edit': startEdit(k, 'menu'); break;
           case 'choose': startEdit(k, 'pick'); break;
           case 'cancel': if (st.direct) close(); else go(st.from); break;

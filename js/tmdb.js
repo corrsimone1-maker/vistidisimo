@@ -209,6 +209,31 @@ export async function fetchDirector(id, knownRuntime = () => null) {
   return { name: d.name || '', films: kept, shorts: list.length - kept.length };
 }
 
+// Ricerca di un regista per nome: solo persone che hanno diretto almeno un film, prima chi ha i film più
+// votati (così «eastwood» dà Clint, anche se TMDB lo considera un attore). `films`: i tre più conosciuti.
+const directed = new Map(); // id persona -> { votes, films }, per la sessione
+export async function searchDirectors(query) {
+  const res = await tm('/search/person', { query });
+  const people = (res?.results || []).slice(0, 20);
+  await pool(people.filter((p) => !directed.has(p.id)), 6, async (p) => {
+    const c = await tm(`/person/${p.id}/movie_credits`);
+    const films = new Map();
+    for (const f of c?.crew || []) if (f.job === 'Director' && !f.video) films.set(f.id, f);
+    const list = [...films.values()].sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0));
+    directed.set(p.id, {
+      n: list.length,
+      votes: list.reduce((s, f) => s + (f.vote_count || 0), 0),
+      films: list.map((f) => f.title).filter((t) => t && !nonLatin(t)).slice(0, 3),
+    });
+  });
+  // «pool» non si ferma agli errori: se non è arrivata nessuna filmografia non è «nessun regista»
+  if (people.length && !people.some((p) => directed.has(p.id))) throw new TmdbError(0, 'TMDB non raggiungibile');
+  return people
+    .map((p) => ({ id: p.id, name: p.name || '', ...(directed.get(p.id) || { n: 0 }) }))
+    .filter((p) => p.n)
+    .sort((a, b) => b.votes - a.votes);
+}
+
 // ---- saghe ----
 // Nome di una saga senza «Collezione» / «Collection» (TMDB in italiano scrive «Harry Potter - Collezione»).
 export function sagaName(name) {

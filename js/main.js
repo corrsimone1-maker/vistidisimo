@@ -13,6 +13,7 @@ import { checkNewSeasons } from './views/newseason.js';
 import { renderSaga, renderSagas } from './views/saga.js';
 import { renderCollezione, collezioneActions } from './views/collezione.js';
 import { renderNews, newsActions, scanNews } from './novita.js';
+import { initPosterZoom } from './views/zoom.js';
 
 const view = document.getElementById('view');
 const scrollMem = new Map();
@@ -215,6 +216,7 @@ document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.prev
 
 window.addEventListener('hashchange', onHash);
 initReorder();
+initPosterZoom();
 subscribe(scheduleRerender);
 // Rete che non risponde (4/11/2026: all'apertura «Load failed» su GitHub e tutte le locandine rotte, e restava
 // così finché non riaprivi l'app; di solito il Wi-Fi si sta ancora collegando o il telefono ha cambiato rete):
