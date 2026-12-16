@@ -150,15 +150,15 @@ export function renderEpisode(id, s, e, rerender) {
       <button class="check-btn ${it ? `st-${it.status}` : ''} ${watched ? 'on' : ''}" data-act="ep-check" ${aired || watched ? '' : 'disabled'} aria-label="${watched ? 'Rivisto o non visto' : 'Segna come visto'}">${icon.check}</button>
       <span class="epd-seen">${watched ? html`<b>${rw ? `Visto ${rw + 1} volte` : 'Visto'}</b>${seenOn ? html`<small>${rw ? 'la prima volta ' : ''}il ${fmtDay(seenOn)}</small>` : ''}` : html`<b>${aired ? 'Da vedere' : 'Non ancora uscito'}</b>`}${it?.pause && it.pause.s === s && it.pause.e === e ? html`<small class="pz-tag">Fermo a ${fmtClock(it.pause.t)}</small>` : ''}</span>
     </div>
+    <nav class="epd-nav">
+      ${prev ? html`<a class="btn ghost" href="#/ep/${id}/${prev[0]}/${prev[1]}">${icon.back}${code(...prev)}</a>` : html`<span></span>`}
+      ${next ? html`<a class="btn ghost next" href="#/ep/${id}/${next[0]}/${next[1]}">${code(...next)}${icon.back}</a>` : html`<span></span>`}
+    </nav>
     <section class="d-sec epd-plot"><h2>Trama</h2>${plot}</section>
     ${!hidden && stills.length ? html`<section class="d-sec">
       <h2>Immagini <span class="count">${stills.length}</span></h2>
       <div class="stills">${stills.map((p, i) => html`<button class="still" data-act="ep-view" data-i="${i}" aria-label="Apri l’immagine ${i + 1}"><img loading="lazy" src="${img(p, 'w300')}" alt=""></button>`)}</div>
     </section>` : (loading && !hidden ? html`<p class="muted pad epd-loading">Carico le immagini…</p>` : '')}
-    <nav class="epd-nav">
-      ${prev ? html`<a class="btn ghost" href="#/ep/${id}/${prev[0]}/${prev[1]}">${icon.back}${code(...prev)}</a>` : html`<span></span>`}
-      ${next ? html`<a class="btn ghost next" href="#/ep/${id}/${next[0]}/${next[1]}">${code(...next)}${icon.back}</a>` : html`<span></span>`}
-    </nav>
     ${watched ? html`<a class="btn ghost wide epd-rp" href="#/ripasso/${id}/${s}">${icon.list}Ripassa la stagione</a>` : ''}
   </div>`;
 }
