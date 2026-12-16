@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const { makeMocks } = require('./mock.js');
+const { makeMocks, readMeta } = require('./mock.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const DATA = path.join(ROOT, 'vistidisimo-dati');
 const OUT = process.argv[2] || require('os').tmpdir();
@@ -110,7 +110,7 @@ const PEOPLE = {
   const check = (label, ok) => { console.log(`${ok ? 'ok ' : 'NO '} ${label}`); if (!ok) errors.push('fallita: ' + label); };
   const base = 'http://127.0.0.1:8155/vistidisimo/';
   const M = makeMocks(path.join(DATA, 'library.json'), { animeKeys: new Set(['tv:31910', 'tv:46260', 'tv:70881', 'tv:95479', 'movie:810693', 'tv:61374', 'movie:483685', 'movie:483686']) });
-  M.files['meta.json'] = fs.readFileSync(path.join(DATA, 'meta.json'), 'utf8'); M.shas['meta.json'] = 'meta0';
+  M.files['meta.json'] = readMeta(path.join(DATA, 'meta.json')); M.shas['meta.json'] = 'meta0';
   const log = { agg: 0, person: 0 };
   const ok = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'it-IT' });

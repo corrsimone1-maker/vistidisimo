@@ -62,10 +62,11 @@ export function newsList() {
     const x = xFromMeta(src);
     if (!x) continue;
     for (const e of cachedCollection(src, x).list) {
-      if (e.self || !e.key || item(e.key) || off.has(e.key) || !e.d || e.d.length < 10 || e.d < from) continue;
+      const d = e.ri || e.d; // film: uscita italiana, se si sa
+      if (e.self || !e.key || item(e.key) || off.has(e.key) || !d || d.length < 10 || d < from) continue;
       const cur = found.get(e.key);
       if (cur) { if (!cur.from.includes(src)) cur.from.push(src); continue; }
-      found.set(e.key, { key: e.key, t: e.t || '', p: e.p || null, d: e.d, a: !!e.a, from: [src] });
+      found.set(e.key, { key: e.key, t: e.t || '', p: e.p || null, d, a: !!e.a, from: [src] });
     }
   }
   const all = [...found.values()];
@@ -82,6 +83,8 @@ export async function scanNews({ perRun = PER_RUN, castPerRun = CAST_PER_RUN } =
   if (running || !tmdbToken() || navigator.onLine === false) return;
   running = true;
   try {
+    // i film già in elenco: se manca l'uscita italiana si chiede subito, senza aspettare il loro turno
+    if (await ensureMiniAsync(newsList().map((e) => e.key).filter((k) => k.startsWith('movie:')))) { ver += 1; notify(); }
     const times = LS.get('vds.news.scan', {}) || {};
     const now = Date.now();
     const last = (k) => item(k)?.last || '';

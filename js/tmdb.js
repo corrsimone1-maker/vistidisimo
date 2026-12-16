@@ -41,14 +41,36 @@ const year = (d) => (d ? Number(d.slice(0, 4)) : null);
 // id IMDb e TVDB, solo se ci sono (per tenere piccolo meta.json)
 const ids = (imdb, tvdb) => ({ ...(imdb ? { im: imdb } : {}), ...(tvdb ? { tvdb } : {}) });
 
+// Date italiane di un film, da release_dates (chiesto insieme ai dettagli). Tipi di TMDB: 2 cinema in poche
+// sale, 3 cinema, 4 digitale, 5 fisico. `date` = l'uscita da mostrare (null = TMDB non ne ha: si usa quella
+// internazionale), `digital` = uscita in digitale (per ora non si mostra da nessuna parte).
+const RERELEASE = /re-?release|riedizion|riuscita|anniversar|restaur/i; // ritorni in sala: non sono l'uscita
+export function italianDates(d) {
+  const all = d?.release_dates?.results?.find((r) => r.iso_3166_1 === 'IT')?.release_dates || [];
+  const first = (type) => all.filter((x) => x.type === type && !RERELEASE.test(x.note || ''))
+    .map((x) => (x.release_date || '').slice(0, 10)).filter(Boolean).sort()[0] || null;
+  const digital = first(4);
+  let date = first(3) || first(2);
+  if (!date) {
+    // senza cinema vale il digitale o il disco, ma solo se vicino all'uscita vera: il Blu-ray del 2015 di un
+    // film del 1960 non è la sua data di uscita
+    const limit = d?.release_date ? `${Number(d.release_date.slice(0, 4)) + 1}${d.release_date.slice(4)}` : '9999';
+    date = [digital, first(5)].find((x) => x && x <= limit) || null;
+  }
+  return { date, digital };
+}
+
 // Riassunto compatto di un titolo, salvato in meta.json.
 export function metaFromDetails(type, d) {
   if (type === 'movie') {
+    const it = italianDates(d);
     return {
       t: d.title, ot: d.original_title, y: year(d.release_date), p: d.poster_path || null, b: d.backdrop_path || null,
       g: (d.genres || []).map((g) => g.id), l: d.original_language,
       c: d.origin_country?.length ? d.origin_country : (d.production_countries || []).map((c) => c.iso_3166_1),
       rt: d.runtime || null, rd: d.release_date || null, st: d.status || null, ...ids(d.imdb_id, null),
+      // uscita italiana (null = TMDB non ne ha) e, se c'è, quella in digitale
+      ri: it.date, ...(it.digital ? { dg: it.digital } : {}),
       // saga (collezione TMDB): [id, nome], oppure 0 = nessuna (così si sa che è già stato controllato)
       co: d.belongs_to_collection ? [d.belongs_to_collection.id, d.belongs_to_collection.name || ''] : 0,
       at: Date.now(),
@@ -79,7 +101,7 @@ export const nonLatin = (s) => !!s && NON_LATIN.test(s);
 // titles: anche i titoli alternativi (servono al romaji, vedi romajiFromTitles)
 export async function fetchDetails(type, id, { overview = false, credits = false, titles = false } = {}) {
   // per le serie anche gli id esterni (TVDB, IMDb): servono per esportare verso altre app
-  const extra = [credits && 'credits', type === 'tv' && 'external_ids', titles && 'alternative_titles'].filter(Boolean).join(',');
+  const extra = [credits && 'credits', type === 'tv' && 'external_ids', type === 'movie' && 'release_dates', titles && 'alternative_titles'].filter(Boolean).join(',');
   const d = await tm(`/${type}/${id}`, extra ? { append_to_response: extra } : {});
   if (!d) return d;
   const k = type === 'movie' ? 'title' : 'name';

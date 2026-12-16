@@ -1,6 +1,6 @@
 import { html, raw, icon, img, fmtRating, fmtDay, today, statusLabel, openSheet, confirmSheet, promptSheet, toast, kindBadge, tube, esc, fmtClock } from '../ui.js';
 import { item, metaOf, lib, putMeta, scheduleMetaSave } from '../store.js';
-import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, fetchTrailer, nonLatin, romajiFromTitles } from '../tmdb.js';
+import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, fetchTrailer, nonLatin, romajiFromTitles, italianDates } from '../tmdb.js';
 import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes } from '../derive.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
@@ -328,7 +328,8 @@ export function renderDetail(type, id, rerender) {
     // regia: ogni nome porta a tutti i suoi film
     const dirs = movieDirectors(d).slice(0, 3);
     if (dirs.length) facts.push(['Regia', dirs.map((x, i) => html`${i ? ', ' : ''}<a class="person" href="#/persona/${x.id}">${x.name}</a>`)]);
-    if (d?.release_date || m?.rd) facts.push(['Uscita', fmtDay(d?.release_date || m.rd)]);
+    const out = d ? (italianDates(d).date || d.release_date) : (m?.ri || m?.rd); // italiana, se c'è
+    if (out) facts.push(['Uscita', fmtDay(out)]);
     if (d?.runtime || m?.rt) facts.push(['Durata', runtimeText(d?.runtime || m.rt)]);
     if (it?.pause) facts.push(['Fermo a', pauseFact(it)]);
     if (it?.status === 'completed' && it.seen) facts.push(['Visto il', fmtDay(it.seen)]);

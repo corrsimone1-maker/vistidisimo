@@ -17,7 +17,7 @@ import { tm, tmdbToken, nonLatin, fetchDetails } from '../tmdb.js';
 import { isAnimeResult } from '../derive.js';
 import { fetchFranchise, cachedFranchise, saveFranchise, FORMAT_LABEL } from '../mal.js';
 import { fetchWiki, cachedWiki } from '../wikidata.js';
-import { fetchByTitle, cachedByTitle, fetchByCast, cachedByCast, miniOf, ensureMini, rememberResult, manualOf, unwanted } from '../collection.js';
+import { fetchByTitle, cachedByTitle, fetchByCast, cachedByCast, miniOf, ensureMini, rememberResult, manualOf, unwanted, needsItalian } from '../collection.js';
 import { checkFiller } from '../filler.js';
 import { focusJikan, jikanDown } from '../jikan.js';
 import { getSaga } from './saga.js';
@@ -126,13 +126,13 @@ function compute(key, x, src, { fetch }) {
     if (e.onlyAnime && !anime && !e.manual) { out.delete(id); continue; }
     if (!mi && !e.t) { missing.push(e.key); out.delete(id); continue; }
     if (!fits(e, mi || { a: e.a })) { out.delete(id); continue; }
-    for (const f of ['t', 'p', 'd', 'a']) if ((e[f] == null || e[f] === '') && mi?.[f] != null) e[f] = mi[f];
+    for (const f of ['t', 'p', 'd', 'ri', 'a']) if ((e[f] == null || e[f] === '') && mi?.[f] != null) e[f] = mi[f];
     if (mi?.lib) e.t = mi.t || e.t; // titoli in libreria: come li vedi altrove
     // la saga di ogni film collegato entra tutta (4/11/2026: la serie di Madoka aveva 4 titoli e il suo film 5,
     // perché il film porta la saga e la serie no): così serie e film vedono la stessa collezione
     if (e.key.startsWith('movie:')) {
       if (mi?.co) sagas.push(mi.co);
-      else if (mi && mi.co === undefined && !mi.lib) needCo.push(e.key);
+      if (mi && !mi.lib && (mi.co === undefined || needsItalian(mi))) needCo.push(e.key);
     }
   }
   const sagasDone = new Set();
@@ -147,8 +147,11 @@ function compute(key, x, src, { fetch }) {
       if (out.has(k) || man.hide.has(k)) continue;
       const mi = miniOf(k);
       if (mi?.gone) continue;
-      const e = { key: k, t: mi?.lib ? mi.t : f.t, p: mi?.p || f.p, d: f.d || mi?.d || '', a: mi?.a ?? isAnimeResult(f) };
-      if (fits(e, { ...mi, a: e.a })) out.set(k, e);
+      const e = { key: k, t: mi?.lib ? mi.t : f.t, p: mi?.p || f.p, d: f.d || mi?.d || '', ri: mi?.ri, a: mi?.a ?? isAnimeResult(f) };
+      if (!fits(e, { ...mi, a: e.a })) continue;
+      out.set(k, e);
+      // i film di una saga arrivano con la sola uscita internazionale: per quelli recenti si chiede l'italiana
+      if (!mi?.lib && needsItalian({ d: e.d, ri: mi?.ri, riAt: mi?.riAt })) needCo.push(k);
     }
   }
   const list = [...out.values()];

@@ -7,7 +7,7 @@ Le serie e i film che ho visto. Web app personale (GitHub Pages) che sostituisce
 ## Come funziona
 
 - I dati stanno nella repo privata `vistidisimo-dati` (`library.json`). L'app li legge e li scrive con l'API di GitHub usando un token *fine-grained* limitato a quella repo; ogni modifica è un commit, quindi c'è sempre la storia completa.
-- Titoli, locandine, stagioni ed episodi arrivano da [TMDB](https://www.themoviedb.org/) e vengono messi in cache in `meta.json` nella stessa repo privata.
+- Titoli, locandine, stagioni ed episodi arrivano da [TMDB](https://www.themoviedb.org/) e vengono messi in cache in `meta.json` nella stessa repo privata. Per i film la data di uscita è quella italiana, se TMDB ce l'ha.
 - Le modifiche vengono messe in coda sul dispositivo e salvate dopo un attimo; se due dispositivi scrivono insieme, le modifiche vengono riapplicate sull'ultima versione invece di sovrascriversi.
 
 ## Schermate

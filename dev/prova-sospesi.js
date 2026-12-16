@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const { makeMocks } = require('./mock.js');
+const { makeMocks, readMeta } = require('./mock.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const DATA = path.join(ROOT, 'vistidisimo-dati');
 const OUT = process.argv[2] || require('os').tmpdir();
@@ -14,7 +14,7 @@ const OUT = process.argv[2] || require('os').tmpdir();
   const srv = spawn('python3', ['-m', 'http.server', '8141', '--bind', '127.0.0.1', '--directory', ROOT], { stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 800));
   const M = makeMocks(path.join(DATA, 'library.json'));
-  if (fs.existsSync(path.join(DATA, 'meta.json'))) { M.files['meta.json'] = fs.readFileSync(path.join(DATA, 'meta.json'), 'utf8'); M.shas['meta.json'] = 'meta0'; }
+  if (fs.existsSync(path.join(DATA, 'meta.json'))) { M.files['meta.json'] = readMeta(path.join(DATA, 'meta.json')); M.shas['meta.json'] = 'meta0'; }
   const remote = () => JSON.parse(M.files['library.json']).items;
   const lib0 = remote();
   const browser = await chromium.launch();

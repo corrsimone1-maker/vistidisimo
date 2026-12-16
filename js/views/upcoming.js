@@ -163,7 +163,8 @@ function renderAiring() {
     const m = metaOf(k);
     if (!m || it.status === 'dropped') continue;
     if (it.type === 'tv' && m.ne && m.ne[2] && m.ne[2] >= t) rows.push({ date: m.ne[2], k, it, m, s: m.ne[0], e: m.ne[1], name: m.ne[3] });
-    if (it.type === 'movie' && it.status === 'planned' && m.rd && m.rd >= t) rows.push({ date: m.rd, k, it, m });
+    const out = m.ri || m.rd; // film: uscita italiana, se c'è
+    if (it.type === 'movie' && it.status === 'planned' && out && out >= t) rows.push({ date: out, k, it, m });
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || byLast(a, b));
   if (!rows.length) return emptyState('Nessuna uscita in vista', 'Qui compaiono i prossimi episodi delle serie che segui e i film che vuoi vedere.');

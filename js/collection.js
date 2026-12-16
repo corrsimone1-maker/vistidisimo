@@ -6,7 +6,8 @@
 // - collegamenti fatti a mano (`links` dell'item) e collegamenti automatici nascosti (`nolinks`), in
 //   tutte e due le direzioni.
 import { LS, S, item, metaOf, lib } from './store.js';
-import { tm, tmdbToken, nonLatin, pool } from './tmdb.js';
+import { tm, tmdbToken, nonLatin, pool, italianDates } from './tmdb.js';
+import { today } from './ui.js';
 import { isAnime, isAnimeResult } from './derive.js';
 
 const DAY = 24 * 3600 * 1000;
@@ -318,8 +319,14 @@ export function rememberResult(k, r, en) {
   const old = miniCache()[k];
   const details = Array.isArray(r.genres);
   const co = k.startsWith('movie:') ? (details ? (r.belongs_to_collection ? [r.belongs_to_collection.id, r.belongs_to_collection.name || ''] : 0) : old?.co) : undefined;
+  const d = r.release_date || r.first_air_date || '';
+  // uscita italiana (solo film): la dicono i dettagli; un risultato di ricerca tiene quella già saputa,
+  // a meno che l'uscita internazionale sia cambiata
+  const fresh = details && k.startsWith('movie:');
+  const ri = fresh ? italianDates(r).date : (old?.d === d ? old.ri : undefined);
   miniCache()[k] = {
-    t, p: r.poster_path || null, d: r.release_date || r.first_air_date || '',
+    t, p: r.poster_path || null, d,
+    ...(ri !== undefined ? { ri, riAt: fresh ? Date.now() : old.riAt } : {}),
     a: isAnimeResult({ genre_ids: r.genre_ids || (r.genres || []).map((g) => g.id), original_language: r.original_language, origin_country: r.origin_country }),
     l: r.original_language || old?.l || '',
     ...(r.adult ? { x: 1 } : {}),
@@ -337,7 +344,19 @@ function metaDate(type, m) {
   return m.ad || (m.ss || []).filter((s) => s[0] > 0 && s[2]).map((s) => s[2]).sort()[0] || (m.y ? String(m.y) : '');
 }
 
-// { t, p, d, a, l, co, lib, x, nw } oppure null se non si sa ancora (a = anime, l = lingua originale, x = per
+// Un film recente in cache di cui non si sa l'uscita italiana (salvato prima, o arrivato da una ricerca), o
+// non ancora uscito e non ricontrollato da una settimana: i suoi dettagli si richiedono.
+export function needsItalian(c, now = Date.now()) {
+  if ((c.d || '') < String(new Date().getFullYear() - 1)) return false;
+  if (c.ri === undefined) return true;
+  return (c.ri || c.d) > today() && now - (c.riAt || 0) > 7 * DAY;
+}
+
+// va chiesto a TMDB: mai visto, vecchio, o un film senza saga o uscita italiana
+const wanted = (k, c, now) => !c || now - c.at > MINI_TTL
+  || (k.startsWith('movie:') && !c.gone && (c.co === undefined || needsItalian(c, now)));
+
+// { t, p, d, ri, a, l, co, lib, x, nw } oppure null se non si sa ancora (a = anime, l = lingua originale, x = per
 // adulti, nw = notiziario/reality/talk show)
 export function miniOf(key) {
   const [type] = key.split(':');
@@ -348,7 +367,7 @@ export function miniOf(key) {
     const c = m ? null : miniCache()[key];
     const a = m || typeof it?.anime === 'boolean' ? isAnime(it || {}, m) : (c && !c.gone ? c.a : null);
     const nw = m ? (m.g || []).some((g) => NOT_SHOWN.has(g)) : !!c?.nw;
-    return { t, p: it?.poster || m?.p || c?.p || null, d: metaDate(type, m) || c?.d || (it?.year ? String(it.year) : ''), a, l: m?.l || c?.l || '', co: m ? m.co : c?.co, lib: !!it, ...(nw ? { nw: 1 } : {}) };
+    return { t, p: it?.poster || m?.p || c?.p || null, d: metaDate(type, m) || c?.d || (it?.year ? String(it.year) : ''), ri: m ? m.ri : c?.ri, a, l: m?.l || c?.l || '', co: m ? m.co : c?.co, lib: !!it, ...(nw ? { nw: 1 } : {}) };
   }
   const c = miniCache()[key];
   if (c && !c.gone) return c;
@@ -362,15 +381,14 @@ export function ensureMini(keys, done) {
   const now = Date.now();
   const todo = keys.filter((k) => {
     if (asking.has(k) || item(k) || metaOf(k)) return false;
-    const c = miniCache()[k];
-    return !c || now - c.at > MINI_TTL || (k.startsWith('movie:') && !c.gone && c.co === undefined);
+    return wanted(k, miniCache()[k], now);
   });
   if (!todo.length || !tmdbToken()) return;
   todo.forEach((k) => asking.add(k));
   pool(todo, 6, async (k) => {
     const [type, id] = k.split(':');
     try {
-      const r = await tm(`/${type}/${id}`);
+      const r = await tm(`/${type}/${id}`, type === 'movie' ? { append_to_response: 'release_dates' } : {});
       if (!r) { miniCache()[k] = { gone: true, at: Date.now() }; saveMini(); return; }
       let en = null;
       if (nonLatin(r.title || r.name)) { const e = await tm(`/${type}/${id}`, { language: 'en-US' }).catch(() => null); en = e?.title || e?.name || null; }
@@ -380,17 +398,16 @@ export function ensureMini(keys, done) {
 }
 
 // Come ensureMini, ma con una promessa che si risolve quando sono arrivati (subito se non manca niente):
-// per le Novità in Home (js/novita.js), che li chiede in sottofondo.
+// per le Novità in Home (js/novita.js), che li chiede in sottofondo. Vale true se ha chiesto qualcosa.
 export function ensureMiniAsync(keys) {
   return new Promise((resolve) => {
     const now = Date.now();
     const need = keys.some((k) => {
       if (asking.has(k) || item(k) || metaOf(k)) return false;
-      const c = miniCache()[k];
-      return !c || now - c.at > MINI_TTL || (k.startsWith('movie:') && !c.gone && c.co === undefined);
+      return wanted(k, miniCache()[k], now);
     });
-    if (!need || !tmdbToken()) { resolve(); return; }
-    ensureMini(keys, resolve);
+    if (!need || !tmdbToken()) { resolve(false); return; }
+    ensureMini(keys, () => resolve(true));
   });
 }
 

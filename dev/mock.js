@@ -233,4 +233,11 @@ function makeMocks(libPath, { animeKeys = new Set(), newSeasons = false, countri
   const newsScanned = () => Object.fromEntries(Object.keys(lib.items).map((k) => [k, Date.now()]));
   return { github, tmdb, image, files, shas, log, lib, newsScanned };
 }
-module.exports = { makeMocks };
+// meta.json vero, come se l'app avesse già chiesto le date italiane (`ri`): se no i film si riscaricano tutti
+// dal TMDB finto, che non ha le loro saghe
+function readMeta(file) {
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const [k, m] of Object.entries(doc.items || {})) if (k.startsWith('movie:') && m.ri === undefined) m.ri = null;
+  return JSON.stringify(doc);
+}
+module.exports = { makeMocks, readMeta };

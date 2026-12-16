@@ -346,7 +346,9 @@ function needsRefresh(key, it, m, now) {
   }
   // film scaricati prima delle saghe (2/11/2026): si riscaricano una volta per sapere la saga
   if (m.co === undefined) return true;
-  if (m.rd && m.rd > today()) return age > 3 * 24 * H;
+  // e quelli scaricati prima delle date italiane, per saperle
+  if (m.ri === undefined) return true;
+  if ((m.ri || m.rd || '') > today()) return age > 3 * 24 * H;
   return age > 60 * 24 * H;
 }
 

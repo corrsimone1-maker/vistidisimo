@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const { makeMocks } = require('./mock.js');
+const { makeMocks, readMeta } = require('./mock.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const DATA = path.join(ROOT, 'vistidisimo-dati');
 const OUT = process.argv[2] || require('os').tmpdir();
@@ -54,7 +54,7 @@ const CASA = [
   const check = (label, ok) => { console.log(`${ok ? 'ok ' : 'NO '} ${label}`); if (!ok) errors.push('fallita: ' + label); };
   const base = 'http://127.0.0.1:8156/vistidisimo/';
   const M = makeMocks(path.join(DATA, 'library.json'), {});
-  M.files['meta.json'] = fs.readFileSync(path.join(DATA, 'meta.json'), 'utf8'); M.shas['meta.json'] = 'meta0';
+  M.files['meta.json'] = readMeta(path.join(DATA, 'meta.json')); M.shas['meta.json'] = 'meta0';
   const log = { wd: [] };
   const ok = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 

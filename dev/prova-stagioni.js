@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const { makeMocks } = require('./mock.js');
+const { makeMocks, readMeta } = require('./mock.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const DATA = path.join(ROOT, 'vistidisimo-dati');
 const OUT = process.argv[2] || require('os').tmpdir();
@@ -24,7 +24,7 @@ function pick(lib) {
 // meta.json vero con tutte le date di aggiornamento a «adesso» (niente richieste a TMDB) e, per le
 // serie in `fresh`, una stagione nuova: { key: { off: giorni fa, k: episodi usciti, cnt } }.
 function metaWith(lib, fresh) {
-  const meta = JSON.parse(fs.readFileSync(path.join(DATA, 'meta.json'), 'utf8'));
+  const meta = JSON.parse(readMeta(path.join(DATA, 'meta.json')));
   for (const m of Object.values(meta.items)) m.at = Date.now();
   for (const [key, f] of Object.entries(fresh)) {
     const it = lib.items[key];
