@@ -16,7 +16,7 @@ import { today, statusLabel } from './ui.js';
 // (dalla più pesante); se nemmeno così c'è posto compare un avviso rosso in Home (`S.storageFull`).
 // Le cache, se non c'è posto, non si salvano e basta (si rifanno alla prossima volta).
 const CRITICAL = new Set(['vds.ops', 'vds.base', 'vds.meta']);
-const DISPOSABLE = ['vds.wd', 'vds.col.tm', 'vds.mal.node', 'vds.col.cast', 'vds.col.tt', 'vds.sagas', 'vds.mal.fr', 'vds.mal.map', 'vds.mal.ro', 'vds.filler'];
+const DISPOSABLE = ['vds.wd', 'vds.col.tm', 'vds.mal.node', 'vds.col.cast', 'vds.col.tt', 'vds.sagas', 'vds.mal.fr', 'vds.mal.map', 'vds.mal.ro', 'vds.prov', 'vds.filler'];
 const failed = new Set(); // chiavi importanti che non si sono riuscite a salvare
 
 function markStorage(k, ok) {
@@ -148,6 +148,19 @@ function applyOp(doc, op) {
       // (o riceverne una vecchia da un altro dispositivo) non fa riapparire un avviso.
       if (it && op.n > (it.announced || 0)) it.announced = op.n;
       break;
+    case 'plat':
+      // «Le mie piattaforme», in ordine di preferenza: l'elenco intero (valore assoluto, vale l'ultimo)
+      if (op.list?.length) doc.platforms = op.list.map((p) => ({ ...p })); else delete doc.platforms;
+      break;
+    case 'seen': {
+      // «dove l'ho visto» (`seenOn`, più voci): aggiunge e toglie per id, così due dispositivi non si
+      // cancellano a vicenda e riapplicarla non cambia niente
+      if (!it) break;
+      const cur = (it.seenOn || []).filter((x) => !op.rm?.includes(x.id));
+      for (const e of op.add || []) if (!cur.some((x) => x.id === e.id)) cur.push({ ...e });
+      if (cur.length) it.seenOn = cur; else delete it.seenOn;
+      break;
+    }
     case 'news': {
       // Novità in Home (js/novita.js): titoli tolti con la × (`newsOff`, in cima a library.json). off/on:
       // togliere quello che è già tolto o rimettere quello che c'è non cambia niente.

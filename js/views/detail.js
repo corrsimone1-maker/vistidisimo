@@ -8,6 +8,7 @@ import { titleOf, seenTitles } from './common.js';
 import { watchedEpisodeSheet, openViewer } from './episode.js';
 import { openPauseEditor, pauseText } from './menu.js';
 import { collectionSection, collectionEditSheet } from './collezione.js';
+import { doveSheet } from './dove.js';
 import { fillerInfo } from '../filler.js';
 import { romajiOf, ensureRomaji, rememberRomaji, norm } from '../mal.js';
 
@@ -380,7 +381,7 @@ export function renderDetail(type, id, rerender) {
         ${countries.length || trailer ? html`<div class="d-line">${countryChip(countries)}${trailer ? html`<button class="trailer-btn" data-act="d-trailer">${icon.play}Trailer</button>` : ''}</div>` : ''}
       </div>
     </div>
-    <div class="d-status"><div class="d-status-row">${statusArea}${rewatchChip(it)}${noteChip(it)}</div>${it ? tube(it.status, p) : ''}</div>
+    <div class="d-status"><div class="d-status-row">${statusArea}${rewatchChip(it)}${noteChip(it)}${tmdbToken() ? html`<button class="dove-chip" data-act="d-dove">Dove</button>` : ''}</div>${it ? tube(it.status, p) : ''}</div>
     ${it ? html`<button class="rating-box ${it.rating != null ? 'has' : ''}" data-act="d-rate">
         ${it.rating != null ? html`<span class="rate-num">${fmtRating(it.rating)}</span><span class="rate-l">Il tuo voto<small>tocca per cambiarlo</small></span>` : html`<span class="rate-l">Dai un voto<small>da 0.1 a 10.0</small></span>`}
       </button>` : ''}
@@ -745,6 +746,7 @@ export const detailActions = {
   'd-add': (el) => { A.setStatus(cur.key, el.dataset.st, info()); toast(el.dataset.st === 'completed' ? 'Segnato come visto' : 'Aggiunto a da guardare'); },
   'd-rw': () => rewatchSheet(),
   'd-note': () => noteViewSheet(),
+  'd-dove': () => doveSheet(cur.key),
   'd-pause': () => openPauseEditor(cur.key),
   'd-lists': () => listsSheet(cur.key, info()),
 };

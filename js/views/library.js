@@ -1,8 +1,10 @@
-import { html, icon } from '../ui.js';
+import { html, raw, icon } from '../ui.js';
 import { lib, metaOf, LS } from '../store.js';
 import { category, byLast, watchDate } from '../derive.js';
 import { cardFor, titleOf, emptyState } from './common.js';
 import { openLibraryMenu, hasPaused } from './menu.js';
+import { doveFilters, doveFilterChip, availabilityLine, checkAvailability } from './dove.js';
+import { availableNow, seenAtCinema } from '../providers.js';
 
 // Tipo e stato: gli stessi filtri valgono anche nelle liste (menu ⋯ di una lista, lists.js)
 export const KINDS = [['serie', 'Serie'], ['film', 'Film'], ['anime', 'Anime']];
@@ -23,7 +25,7 @@ export function toggleKinds(kinds, v) {
 export const SORTS = [['watched', 'Ultimo visto'], ['rating', 'Voto più alto'], ['last', 'Ultima attività'], ['added', 'Aggiunti di recente'], ['year', 'Anno di uscita'], ['title', 'Titolo A–Z']];
 
 const F = Object.assign({ kinds: ['serie', 'film', 'anime'], status: 'all', sort: 'last', q: '' }, LS.get('vds.libf', {}), { q: '' });
-const save = () => LS.set('vds.libf', { kinds: F.kinds, status: F.status, sort: F.sort });
+const save = () => LS.set('vds.libf', { kinds: F.kinds, status: F.status, sort: F.sort, cinema: !!F.cinema, avail: !!F.avail });
 
 const norm = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -33,6 +35,9 @@ function filtered() {
   let list = Object.entries(L?.items || {}).map(([k, it]) => ({ k, it, m: metaOf(k) }));
   list = list.filter((x) => F.kinds.includes(category(x.it, x.m)));
   if (F.status !== 'all') list = list.filter((x) => x.it.status === F.status);
+  const d = doveFilters(F, F.status);
+  if (d.cinema) list = list.filter((x) => seenAtCinema(x.it));
+  if (d.avail) list = list.filter((x) => availableNow(x.k));
   if (q) list = list.filter((x) => norm(titleOf(x.k, x.it, x.m)).includes(q) || norm(x.it.title).includes(q) || norm(x.m?.ot).includes(q));
   const t = (x) => titleOf(x.k, x.it, x.m);
   const wd = new Map(list.map((x) => [x.k, watchDate(x.it)]));
@@ -48,10 +53,16 @@ function filtered() {
 }
 
 function gridHtml() {
+  let line = '';
+  if (doveFilters(F, F.status).avail) {
+    const planned = Object.entries(lib()?.items || {}).filter(([, it]) => it.status === 'planned').map(([k]) => k);
+    checkAvailability('lib', planned, () => { const g = document.getElementById('lib-grid'); if (g) g.innerHTML = String(gridHtml()); });
+    line = availabilityLine(planned);
+  }
   const list = filtered();
-  if (!list.length) return emptyState('Niente qui', F.q ? 'Nessun titolo corrisponde alla ricerca.' : 'Prova a cambiare i filtri.');
+  if (!list.length) return line || emptyState('Niente qui', F.q ? 'Nessun titolo corrisponde alla ricerca.' : 'Prova a cambiare i filtri.');
   const showRating = F.sort === 'rating'; // ordinati per voto, il voto si legge sulla locandina
-  return html`<div class="grid">${list.map((x) => cardFor(x.k, { withTitle: true, showRating }))}</div>`;
+  return html`${line}<div class="grid">${list.map((x) => cardFor(x.k, { withTitle: true, showRating }))}</div>`;
 }
 
 export function renderLibrary() {
@@ -73,9 +84,12 @@ export function renderLibrary() {
     <div class="chips scroll-x" role="group" aria-label="Stato">
       ${STATI.map(([v, label]) => html`<button class="chip st ${v !== 'all' ? 'st-' + v : ''} ${F.status === v ? 'on' : ''}" data-act="lib-status" data-v="${v}">${v !== 'all' ? html`<i></i>` : ''}${label}</button>`)}
     </div>
-    <label class="sort">Ordina per
-      <select data-input="lib-sort">${SORTS.map(([v, label]) => html`<option value="${v}" ${F.sort === v ? 'selected' : ''}>${label}</option>`)}</select>
-    </label>
+    <div class="sort-row">
+      <label class="sort">Ordina per
+        <select data-input="lib-sort">${SORTS.map(([v, label]) => html`<option value="${v}" ${F.sort === v ? 'selected' : ''}>${label}</option>`)}</select>
+      </label>
+      ${doveFilterChip(F, F.status, all.some(([, it]) => seenAtCinema(it)), { cinema: raw('data-act="lib-cinema"'), avail: raw('data-act="lib-avail"') })}
+    </div>
   </div>
   <div id="lib-grid">${gridHtml()}</div>`;
 }
@@ -83,6 +97,8 @@ export function renderLibrary() {
 export const libraryActions = {
   'lib-kind': (el, { rerender }) => { F.kinds = toggleKinds(F.kinds, el.dataset.v); save(); rerender(); },
   'lib-status': (el, { rerender }) => { F.status = el.dataset.v; save(); rerender(); },
+  'lib-cinema': (el, { rerender }) => { F.cinema = !F.cinema; save(); rerender(); },
+  'lib-avail': (el, { rerender }) => { F.avail = !F.avail; save(); rerender(); },
   'lib-menu': () => openLibraryMenu(),
 };
 

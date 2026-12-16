@@ -17,7 +17,8 @@ Le serie e i film che ho visto. Web app personale (GitHub Pages) che sostituisce
 - **Cerca**: ricerca su TMDB e tendenze della settimana.
 - **Prossimi**: il prossimo episodio da vedere per ogni serie in corso, le serie da iniziare e le uscite in arrivo.
 - **Episodio**: tocca il titolo di un episodio per trama (italiano, se manca inglese, se manca spagnolo), tutti i fotogrammi di TMDB e quante volte l'hai visto. Se non l'hai ancora visto, trama e immagini restano velate finché non tocchi.
-- **Ripasso**: gli episodi già visti di una stagione, uno dopo l'altro con immagine e trama, per ricordarsi dove eravamo rimasti. Dopo una pausa lunga la pagina della serie lo propone da sola.
+- **Ripasso**: gli episodi già visti di una stagione, uno dopo l'altro con immagine e trama, per ricordarsi dove eravamo rimasti.
+- **Dove**: accanto allo stato di un titolo. «Dove vederlo» mostra le piattaforme italiane che lo hanno compreso nell'abbonamento o gratis (niente noleggio né acquisto), prima le tue nel tuo ordine; «Dove l'ho visto» segna dove l'hai guardato (una piattaforma, Cinema, DVD/Blu-ray; anche più di una). Le tue piattaforme si scelgono e si riordinano in Impostazioni. In Libreria e liste: «Visti al cinema» e, tra i «Da guardare», «Disponibili ora».
 - **Registi**: nella pagina di un film tocca il nome del regista per vedere tutti i suoi film, dal più recente, senza cortometraggi, con quelli che hai già visto.
 - **Collezione**: nella pagina di ogni serie e film, tutto quello che è collegato in ordine di uscita — la saga, seguiti, prequel, spin-off e franchise (da [Wikidata](https://www.wikidata.org)), i titoli con lo stesso nome («Vis a vis» → «Vis a vis: El oasis»), per gli anime film, OVA, speciali e spin-off (da [MyAnimeList](https://myanimelist.net) tramite [Jikan](https://jikan.moe): spento dal 4/11/2026, perché l'API pubblica di Jikan è stata chiusa il 1° ottobre 2026) — più i collegamenti fatti a mano.
 - **Cerca un regista**: dal menu ≡ della Libreria, per nome, senza passare da un suo film.
@@ -37,6 +38,7 @@ La barra sotto ogni locandina si riempie con l'avanzamento e ha il colore dello 
 - `js/derive.js` — avanzamento, stato automatico, prossimo episodio, statistiche
 - `js/actions.js` — azioni dell'utente
 - `js/tmdb.js` — TMDB
+- `js/providers.js`, `js/views/dove.js` — «Dove»: piattaforme da TMDB, foglio e filtri
 - `js/jikan.js`, `js/mal.js`, `js/filler.js` — MyAnimeList tramite Jikan: film, OVA e spin-off degli anime, filler
 - `js/wikidata.js`, `js/collection.js`, `js/views/collezione.js` — Collezione
 - `js/views/` — le schermate
@@ -44,4 +46,4 @@ La barra sotto ogni locandina si riempie con l'avanzamento e ha il colore dello 
 - `dev/` — prove automatiche con API finte (non fanno parte dell'app)
 - `CLAUDE.md` — istruzioni per Claude, per lavorarci da altre chat
 
-Font: Unbounded e Manrope (SIL Open Font License). Dati e immagini da TMDB: questa app usa l'API di TMDB ma non è approvata né certificata da TMDB. Film, OVA e filler degli anime da MyAnimeList, tramite Jikan (non affiliato a MyAnimeList). Collegamenti tra titoli anche da Wikidata (dati CC0).
+Font: Unbounded e Manrope (SIL Open Font License). Dati e immagini da TMDB: questa app usa l'API di TMDB ma non è approvata né certificata da TMDB. Film, OVA e filler degli anime da MyAnimeList, tramite Jikan (non affiliato a MyAnimeList). Collegamenti tra titoli anche da Wikidata (dati CC0). Disponibilità sulle piattaforme da [JustWatch](https://www.justwatch.com/), tramite TMDB.

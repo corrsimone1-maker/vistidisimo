@@ -14,6 +14,7 @@ import { renderSaga, renderSagas } from './views/saga.js';
 import { renderCollezione, collezioneActions } from './views/collezione.js';
 import { renderNews, newsActions, scanNews } from './novita.js';
 import { initPosterZoom } from './views/zoom.js';
+import { doveActions } from './views/dove.js';
 
 const view = document.getElementById('view');
 const scrollMem = new Map();
@@ -135,7 +136,7 @@ const go = (hash) => { location.hash = hash; };
 const back = () => { if (navDepth > 0 && history.length > 1) { navDepth -= 2; history.back(); } else location.hash = '#/home'; };
 
 const ACTIONS = {
-  ...libraryActions, ...searchActions, ...upcomingActions, ...detailActions, ...episodeActions, ...listActions, ...settingsActions, ...collezioneActions, ...newsActions,
+  ...libraryActions, ...searchActions, ...upcomingActions, ...detailActions, ...episodeActions, ...listActions, ...settingsActions, ...collezioneActions, ...newsActions, ...doveActions,
   back: () => back(),
 };
 const INPUTS = { ...libraryInputs, ...searchInputs, ...listInputs };

@@ -4,8 +4,9 @@ import { tm, tmdbToken } from '../tmdb.js';
 import { OWNER, DATA_REPO, BACKUP_REPO, serialize } from '../github.js';
 import { watchedCount, isAnime } from '../derive.js';
 import { letterboxdCsv, simklCsv, ensureTvIds, tvIdsMissing, exportName } from '../export.js';
+import { platformsSection } from './dove.js';
 
-export const VERSION = '52';
+export const VERSION = '53';
 let busy = false;
 let note = '';
 let simklJob = null; // { done, total } mentre prepara il file per Simkl
@@ -87,6 +88,7 @@ export function renderSettings() {
     <button type="submit" class="btn primary wide" data-act="set-save" ${busy ? 'disabled' : ''}>${busy ? 'Controllo…' : (gh ? 'Salva' : 'Collega')}</button>
   </form>
   ${gh ? html`
+  ${platformsSection()}
   <section class="set-sec">
     <h2>Sincronizzazione</h2>
     <p class="set-status ${S.sync.state === 'error' ? 'bad' : ''}">${syncText()}</p>
@@ -118,7 +120,7 @@ export function renderSettings() {
     <h2>Questo dispositivo</h2>
     <button class="btn danger-ghost wide" data-act="set-forget">Scollega questo dispositivo</button>
   </section>` : ''}
-  <p class="tmdb-note">Dati e immagini da TMDB. Questa app usa l'API di TMDB ma non è approvata né certificata da TMDB.<br>vistidisimo ${VERSION}</p>`;
+  <p class="tmdb-note">Dati e immagini da TMDB. Questa app usa l'API di TMDB ma non è approvata né certificata da TMDB.<br>Disponibilità sulle piattaforme: dati JustWatch.<br>vistidisimo ${VERSION}</p>`;
 }
 
 export const settingsActions = {

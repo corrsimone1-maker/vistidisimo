@@ -1,10 +1,12 @@
-import { html, icon, img, confirmSheet, promptSheet, openSheet, toast } from '../ui.js';
+import { html, raw, icon, img, confirmSheet, promptSheet, openSheet, toast } from '../ui.js';
 import { lib, metaOf, LS } from '../store.js';
 import { listProgress, listOrder, category } from '../derive.js';
 import * as A from '../actions.js';
 import { cardFor, emptyState, titleOf } from './common.js';
 import { listCard } from './home.js';
 import { KINDS, STATI, ALL_KINDS, SORTS, toggleKinds } from './library.js';
+import { doveFilters, doveFilterChip, availabilityLine, checkAvailability } from './dove.js';
+import { availableNow, seenAtCinema } from '../providers.js';
 
 let editing = null; // id della lista in modifica
 let reordering = false;
@@ -16,8 +18,13 @@ const LIST_SORTS = [...SORTS, ['order', 'Ordine della lista']];
 const LF = Object.assign({ kinds: [...ALL_KINDS], status: 'all', sort: 'watched' }, LS.get('vds.listf', {}));
 if (!Array.isArray(LF.kinds) || !LF.kinds.length) LF.kinds = [...ALL_KINDS];
 if (!LIST_SORTS.some(([v]) => v === LF.sort)) LF.sort = 'watched';
-const saveLF = () => LS.set('vds.listf', { kinds: LF.kinds, status: LF.status, sort: LF.sort });
-const filterOn = () => LF.kinds.length < ALL_KINDS.length || LF.status !== 'all' || LF.sort !== 'watched';
+const saveLF = () => LS.set('vds.listf', { kinds: LF.kinds, status: LF.status, sort: LF.sort, cinema: !!LF.cinema, avail: !!LF.avail });
+const filterOn = () => {
+  const d = doveFilters(LF, LF.status);
+  return LF.kinds.length < ALL_KINDS.length || LF.status !== 'all' || LF.sort !== 'watched' || d.cinema || d.avail;
+};
+// i titoli «da guardare» di una lista, quelli di cui serve sapere dove si vedono
+const plannedKeys = (l) => l.items.map((e) => e.key).filter((k) => lib().items[k]?.status === 'planned');
 
 // Titoli della lista nell'ordine scelto; a pari merito (o senza dato: non in libreria, senza voto…) resta
 // l'ordine «ultimo visto», quelli mai visti nell'ordine della lista.
@@ -55,7 +62,9 @@ function searchEntries(l, items) {
 
 const kindOfEntry = (items, e) => category(items[e.key] || { type: e.key.split(':')[0] }, metaOf(e.key));
 function visibleEntries(l, items) {
-  return sortedEntries(l, items).filter((e) => LF.kinds.includes(kindOfEntry(items, e)) && (LF.status === 'all' || items[e.key]?.status === LF.status));
+  const d = doveFilters(LF, LF.status);
+  return sortedEntries(l, items).filter((e) => LF.kinds.includes(kindOfEntry(items, e)) && (LF.status === 'all' || items[e.key]?.status === LF.status)
+    && (!d.cinema || seenAtCinema(items[e.key])) && (!d.avail || availableNow(e.key)));
 }
 
 // Esporta come testo (chiesto da Simo il 15/11/2026): i titoli che vedi con i filtri accesi, uno per riga
@@ -101,11 +110,14 @@ function filtersSheet(listId, rerender) {
       <div class="chips" role="group" aria-label="Stato">
         ${STATI.map(([v, label]) => html`<button class="chip st ${v !== 'all' ? 'st-' + v : ''} ${LF.status === v ? 'on' : ''}" data-lf-status="${v}">${v !== 'all' ? html`<i></i>` : ''}${label}</button>`)}
       </div>
+      <div class="chips dv-row">${doveFilterChip(LF, LF.status, (l?.items || []).some((e) => seenAtCinema(items[e.key])), { cinema: raw('data-lf-cinema'), avail: raw('data-lf-avail') })}</div>
       <div class="lf-label">Ordina per</div>
       <div class="chips" role="group" aria-label="Ordine">
         ${LIST_SORTS.map(([v, label]) => html`<button class="chip ${LF.sort === v ? 'on' : ''}" data-lf-sort="${v}">${label}</button>`)}
       </div>
+      ${l && doveFilters(LF, LF.status).avail ? availabilityLine(plannedKeys(l)) : ''}
       <button class="btn ghost wide lf-copy" data-lf-copy ${n ? '' : 'disabled'}>${icon.copy}Copia ${n === 1 ? '1 titolo' : `${n} titoli`}</button>`);
+    if (l && doveFilters(LF, LF.status).avail) checkAvailability('lf-sheet', plannedKeys(l), () => { if (el.isConnected) paint(el); });
   };
   openSheet(String(html`
     <h3 class="sheet-title">Filtri e ordine</h3>
@@ -135,6 +147,8 @@ function filtersSheet(listId, rerender) {
         if (k) LF.kinds = toggleKinds(LF.kinds, k.dataset.lfKind);
         else if (s) LF.status = s.dataset.lfStatus;
         else if (o) LF.sort = o.dataset.lfSort;
+        else if (ev.target.closest('[data-lf-cinema]')) LF.cinema = !LF.cinema;
+        else if (ev.target.closest('[data-lf-avail]')) LF.avail = !LF.avail;
         else return;
         saveLF(); paint(el); rerender();
       });
@@ -212,7 +226,8 @@ export function initReorder() {
       const [moved] = ids.splice(from, 1);
       ids.splice(to, 0, moved);
       rows.forEach((r) => { r.style.transform = ''; r.classList.remove('dragging'); });
-      if (to !== from) A.reorderLists(ids);
+      if (to === from) return;
+      if (row.parentElement?.dataset.kind === 'plat') A.reorderPlatforms(ids); else A.reorderLists(ids);
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);
@@ -254,19 +269,31 @@ function subText(l, done) {
 function gridPart(l) {
   const items = lib().items;
   if (!l.items.length) return emptyState('Lista vuota', 'Apri una serie o un film e tocca «Gestisci liste» per aggiungerlo qui.');
+  const avail = doveFilters(LF, LF.status).avail;
+  if (avail) checkAvailability('list', plannedKeys(l), () => repaintList(l.id));
+  const line = avail ? availabilityLine(plannedKeys(l)) : '';
   const shown = searchEntries(l, items);
-  if (!shown.length) return queryOf(l.id).trim() ? emptyState('Niente qui', 'Nessun titolo corrisponde alla ricerca.') : emptyState('Niente qui', 'Prova a cambiare i filtri.');
-  return html`<div class="grid ${editing === l.id ? 'editing' : ''}" data-list="${l.id}">${shown.map((e) => cardFor(e.key, { fallback: e, removable: editing === l.id, withTitle: true, showRating: LF.sort === 'rating' }))}</div>`;
+  if (!shown.length) {
+    if (line) return line;
+    return queryOf(l.id).trim() ? emptyState('Niente qui', 'Nessun titolo corrisponde alla ricerca.') : emptyState('Niente qui', 'Prova a cambiare i filtri.');
+  }
+  return html`${line}<div class="grid ${editing === l.id ? 'editing' : ''}" data-list="${l.id}">${shown.map((e) => cardFor(e.key, { fallback: e, removable: editing === l.id, withTitle: true, showRating: LF.sort === 'rating' }))}</div>`;
+}
+
+// ridisegna griglia e conteggio senza toccare la casella di ricerca
+function repaintList(id) {
+  const l = (lib()?.lists || []).find((x) => x.id === id);
+  const g = document.getElementById('list-grid');
+  if (!l || !g || LQ.id !== id) return;
+  const done = l.items.filter((e) => lib().items[e.key]?.status === 'completed').length;
+  g.innerHTML = String(gridPart(l));
+  const sub = document.getElementById('list-sub'); if (sub) sub.textContent = subText(l, done);
 }
 
 export const listInputs = {
   'list-q': (el) => {
-    const l = (lib()?.lists || []).find((x) => x.id === el.dataset.id);
-    if (!l) return;
-    LQ = { id: l.id, q: el.value };
-    const done = l.items.filter((e) => lib().items[e.key]?.status === 'completed').length;
-    const g = document.getElementById('list-grid'); if (g) g.innerHTML = String(gridPart(l));
-    const sub = document.getElementById('list-sub'); if (sub) sub.textContent = subText(l, done);
+    LQ = { id: el.dataset.id, q: el.value };
+    repaintList(el.dataset.id);
   },
 };
 

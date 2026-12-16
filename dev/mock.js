@@ -8,7 +8,13 @@ const SHORTS = { 900001: 12, 900005: 40, 900006: 41, 900002: 0 };
 // newSeasons: false (di base) segna ogni serie come già annunciata (`announced`), così la finestra
 // «Nuova stagione» non copre le schermate nelle prove che non la riguardano, anche quando i dati veri
 // hanno una stagione appena uscita. La prova della finestra passa newSeasons: true.
-function makeMocks(libPath, { animeKeys = new Set(), newSeasons = false, countries = {}, langs = {} } = {}) {
+// Piattaforme finte per «Dove» (id e nomi come su TMDB per l'Italia, loghi inventati).
+const PROVIDERS = [[8, 'Netflix'], [119, 'Amazon Prime Video'], [337, 'Disney Plus'], [222, 'Rai Play'], [1796, 'Netflix Standard with Ads'],
+  [531, 'Paramount Plus'], [582, 'Paramount+ Amazon Channel'], [350, 'Apple TV Plus'], [39, 'Now TV'], [359, 'Mediaset Infinity']];
+const provider = (id, i = 0) => ({ provider_id: id, provider_name: (PROVIDERS.find((p) => p[0] === id) || [0, `Piattaforma ${id}`])[1], logo_path: `/logo_${id}.jpg`, display_priority: i });
+
+// providers: { 'movie:1': { flatrate: [8], free: [], ads: [], rent: [2], buy: [] } } — quello che TMDB dice per l'Italia
+function makeMocks(libPath, { animeKeys = new Set(), newSeasons = false, countries = {}, langs = {}, providers = {} } = {}) {
   const lib = JSON.parse(fs.readFileSync(libPath, 'utf8'));
   let text = fs.readFileSync(libPath, 'utf8');
   if (!newSeasons) {
@@ -18,7 +24,7 @@ function makeMocks(libPath, { animeKeys = new Set(), newSeasons = false, countri
   }
   const files = { 'library.json': text };
   const shas = { 'library.json': 'sha0' };
-  const log = { puts: [], gets: 0 };
+  const log = { puts: [], gets: 0, providers: [] };
   const today = new Date();
   const day = (off) => { const d = new Date(today.getTime() + off * 86400000); return d.toISOString().slice(0, 10); };
 
@@ -126,7 +132,18 @@ function makeMocks(libPath, { animeKeys = new Set(), newSeasons = false, countri
     const p = u.pathname.replace(/^\/3/, '');
     let body = null; let m;
     await new Promise((r) => setTimeout(r, 5 + Math.random() * 25));
-    if ((m = p.match(/^\/(tv|movie)\/(\d+)\/images$/))) {
+    if ((m = p.match(/^\/watch\/providers\/(movie|tv)$/))) {
+      // elenco delle piattaforme in Italia: film e serie non le hanno tutte uguali
+      const list = m[1] === 'movie' ? PROVIDERS.slice(0, 8) : PROVIDERS.slice(2);
+      body = { results: list.map(([id]) => ({ ...provider(id), display_priorities: { IT: PROVIDERS.findIndex((x) => x[0] === id) } })) };
+    } else if ((m = p.match(/^\/(tv|movie)\/(\d+)\/watch\/providers$/))) {
+      const key = `${m[1]}:${m[2]}`;
+      log.providers.push(key);
+      const x = providers[key];
+      const IT = x ? Object.fromEntries(Object.entries(x).map(([t, ids]) => [t, ids.map((id) => provider(id, PROVIDERS.findIndex((y) => y[0] === id)))])) : null;
+      // un altro paese con una piattaforma diversa: non deve comparire
+      body = { id: Number(m[2]), results: { US: { flatrate: [provider(39)] }, ...(IT ? { IT: { link: 'https://www.themoviedb.org/', ...IT } } : {}) } };
+    } else if ((m = p.match(/^\/(tv|movie)\/(\d+)\/images$/))) {
       // copertine e banner in più lingue, come su TMDB
       const t = m[1]; const id = m[2];
       const mk = (kind, langs) => langs.map((l, i) => ({ file_path: `/${kind}_${t}_${id}_${l || 'x'}${i}.jpg`, iso_639_1: l, vote_average: 5 + ((i * 7) % 5), vote_count: 10 - i }));

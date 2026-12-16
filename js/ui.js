@@ -45,6 +45,8 @@ export const icon = {
   play: svg('<path d="M8 5.4v13.2L18.6 12z" fill="currentColor"/>'),
   copy: svg('<rect x="8.4" y="8.4" width="11.6" height="11.6" rx="2.2"/><path d="M15.6 8.4V6.2A2.2 2.2 0 0 0 13.4 4H6.2A2.2 2.2 0 0 0 4 6.2v7.2a2.2 2.2 0 0 0 2.2 2.2h2.2"/>'),
   note: svg('<path d="M5 4.2h14a1 1 0 0 1 1 1V14l-6 6H5a1 1 0 0 1-1-1V5.2a1 1 0 0 1 1-1z"/><path d="M14 20v-5a1 1 0 0 1 1-1h5"/><path d="M8 9h8M8 12.4h4"/>'),
+  skull: svg('<path d="M12 2.8c-4 0-6.6 2.5-6.6 5.9 0 1.9.9 3.3 2.2 4.2v1.8c0 .6.4 1 1 1h6.8c.6 0 1-.4 1-1v-1.8c1.3-.9 2.2-2.3 2.2-4.2 0-3.4-2.6-5.9-6.6-5.9z"/><circle cx="9.4" cy="9.2" r="1.5" fill="currentColor"/><circle cx="14.6" cy="9.2" r="1.5" fill="currentColor"/><path d="M10.6 15.6v-1.7M13.4 15.6v-1.7M4.8 17.4l14.4 4M19.2 17.4l-14.4 4"/>'),
+  disc: svg('<circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="2.4"/><path d="M12 6.4a5.6 5.6 0 0 0-5.6 5.6"/>'),
   bookmark: svg('<path d="M6.6 3.6h10.8v16.8L12 16.6l-5.4 3.8z"/><path d="M10 8.4v4.2M14 8.4v4.2"/>'),
 };
 

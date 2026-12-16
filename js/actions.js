@@ -1,5 +1,5 @@
 // Azioni dell'utente: ognuna produce operazioni sulla libreria.
-import { dispatch, item, metaOf, ensureMeta } from './store.js';
+import { dispatch, item, lib, metaOf, ensureMeta } from './store.js';
 import { autoStatus, unwatchedBefore, unwatchedAired, rewatchOf, watchedList, isWatched, seriesTimes } from './derive.js';
 import { today, toast, statusLabel, fmtClock } from './ui.js';
 
@@ -221,6 +221,19 @@ export function setAnime(key, v) {
   if (!it) return;
   const fields = { anime: v };
   dispatch({ op: 'set', key, fields, msg: `Categoria di ${it.title}` });
+}
+
+// «Dove» (js/providers.js): le mie piattaforme nel loro ordine e dove ho visto un titolo
+export function setPlatforms(list) { dispatch({ op: 'plat', list, msg: 'Le mie piattaforme' }); }
+export function reorderPlatforms(ids) {
+  const by = new Map((lib()?.platforms || []).map((p) => [String(p.id), p]));
+  setPlatforms(ids.map((id) => by.get(id)).filter(Boolean));
+}
+export function toggleSeenOn(key, entry) {
+  const it = item(key);
+  if (!it) return;
+  if (it.seenOn?.some((x) => x.id === entry.id)) dispatch({ op: 'seen', key, rm: [entry.id], msg: `${it.title}: tolto «${entry.n}» da dove l'ho visto` });
+  else dispatch({ op: 'seen', key, add: [entry], msg: `${it.title}: visto ${entry.id === 'cinema' ? 'al cinema' : entry.id === 'dvd' ? 'in DVD/Blu-ray' : `su ${entry.n}`}` });
 }
 
 export function removeItem(key) {
