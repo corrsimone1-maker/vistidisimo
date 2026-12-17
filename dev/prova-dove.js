@@ -1,5 +1,5 @@
-// Prova (17/12/2026): «Dove». Piattaforme scelte e riordinate nelle Impostazioni, foglio «Dove vederlo / Dove
-// l'ho visto» nella pagina del titolo, filtri «Visti al cinema» e «Disponibili ora» in Libreria e liste,
+// Prova (17/12/2026): «Dove». Piattaforme scelte e riordinate nelle Impostazioni, foglio «Dove vederlo» (dove
+// vederlo e dove l'ho visto in una schermata) nella pagina del titolo, filtri «Visti al cinema» e «Disponibili ora» in Libreria e liste,
 // cache sul telefono. Usa una libreria finta (non servono i dati veri).
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -108,20 +108,22 @@ fs.writeFileSync(LIB, JSON.stringify(lib));
   await page.click('[data-act=d-dove]');
   await page.waitForSelector('.dv-sheet .dv[data-id="8"]');
   await page.waitForTimeout(350);
-  const order = await page.$$eval('.dv-sheet .dv', (e) => e.map((x) => x.dataset.id));
+  const ids = (sel) => page.$$eval(sel, (e) => e.map((x) => x.dataset.id || 'altre'));
+  const order = await ids('.dv-sheet .dv-grid:not(.dv-other) .dv');
   console.log('    ordine:', order.join(' '));
   check('prima le mie nel mio ordine, poi le altre (no noleggio, no doppione «with Ads», no altri paesi)', order.join() === '8,pirates,119,222');
-  check('bordino solo sulle mie', (await page.$$eval('.dv-sheet .dv.mine', (e) => e.map((x) => x.dataset.id))).join() === '8,pirates');
+  check('bordino solo sulle mie', (await ids('.dv-sheet .dv.mine')).join() === '8,pirates');
   check('foglio: niente link', (await page.$$('.dv-sheet a')).length === 0);
+  check('una schermata sola: niente schede', (await page.$$('.dv-sheet .seg, .dv-sheet [data-face]')).length === 0);
+  check('sotto la riga: Cinema, DVD e «Altre»', (await ids('.dv-sheet .dv-other .dv')).join() === 'cinema,dvd,altre');
   await shot('73-dove-vederlo.png');
-
-  await page.click('.dv-sheet [data-face=seen]');
-  const seen = await texts('.dv-sheet .dv-name');
-  console.log('    dove l’ho visto:', seen.join(' | '));
-  check('dove l’ho visto: le mie, quelle del titolo, Cinema e DVD', ['Disney Plus', 'Netflix', 'Paramount+ Amazon Channel', 'Pirates', 'Amazon Prime Video', 'Rai Play', 'Cinema', 'DVD/Blu-ray'].join() === seen.join());
+  await page.click('.dv-sheet [data-more]');
+  console.log('    sotto:', (await texts('.dv-sheet .dv-other .dv-name')).join(' | '));
+  check('«Altre»: le mie senza quel titolo, sotto la riga', (await ids('.dv-sheet .dv-other .dv')).join() === '337,582,cinema,dvd');
   await page.click('.dv-sheet [data-seen="8"]');
   await page.click('.dv-sheet [data-seen="cinema"]');
   check('due voci segnate, il foglio resta aperto', (await page.$$('.dv-sheet .dv.on')).length === 2);
+  check('spunta sulla voce segnata, bordino solo su quelle che ho', (await page.$$('.dv-sheet .dv.on .dv-check')).length === 2 && (await page.$eval('.dv-sheet [data-id=cinema] .dv-logo', (e) => getComputedStyle(e).outlineStyle)) === 'none');
   check('salvate su GitHub', await saved((d) => (d.items['tv:10'].seenOn || []).map((x) => x.id).join() === '8,cinema'));
   check('commit leggibile', M.log.puts.some((p) => /visto al cinema/.test(p.message || '')));
   await shot('74-dove-l-ho-visto.png');
@@ -129,6 +131,19 @@ fs.writeFileSync(LIB, JSON.stringify(lib));
   check('toccata di nuovo si toglie', await saved((d) => (d.items['tv:10'].seenOn || []).map((x) => x.id).join() === '8'));
   await page.waitForTimeout(2000);
   check('`last` non cambia', remote().items['tv:10'].last === NOW);
+  await closeSheet();
+
+  // riaprendo: quelle segnate si vedono subito; togliendole non spariscono da sotto le dita
+  await page.click('[data-act=d-dove]');
+  await page.click('.dv-sheet [data-more]');
+  await page.click('.dv-sheet [data-seen="337"]');
+  await closeSheet();
+  await page.click('[data-act=d-dove]');
+  await page.waitForSelector('.dv-sheet .dv[data-id="337"]');
+  check('riaprendo: la voce segnata sotto la riga è già in vista', (await ids('.dv-sheet .dv-other .dv')).join() === '337,cinema,dvd,altre');
+  await page.click('.dv-sheet [data-seen="337"]');
+  check('tolta, resta lì finché il foglio è aperto', (await ids('.dv-sheet .dv-other .dv')).join() === '337,cinema,dvd,altre' && !(await page.$('.dv-sheet [data-id="337"].on')));
+  check('tolta anche su GitHub', await saved((d) => (d.items['tv:10'].seenOn || []).map((x) => x.id).join() === '8'));
   await closeSheet();
 
   // un altro dispositivo segna qualcosa nel frattempo: restano tutte e due
@@ -147,7 +162,6 @@ fs.writeFileSync(LIB, JSON.stringify(lib));
   }));
   await page.screenshot({ path: path.join(OUT, '74b-riga-piena.png') });
   await page.click('[data-act=d-dove]');
-  await page.click('.dv-sheet [data-face=seen]');
   await page.click('.dv-sheet [data-seen="cinema"]');
   check('due dispositivi: si uniscono', await saved((d) => (d.items['movie:4'].seenOn || []).map((x) => x.id).sort().join() === 'cinema,dvd'));
   await closeSheet();
@@ -157,7 +171,7 @@ fs.writeFileSync(LIB, JSON.stringify(lib));
   await page.waitForSelector('[data-act=d-dove]');
   await page.click('[data-act=d-dove]');
   await page.waitForSelector('.dv-sheet .dv[data-id="337"]');
-  check('titolo non in libreria: niente «Dove l’ho visto»', (await page.$$('.dv-sheet [data-face]')).length === 0 && /Dove vederlo/.test(await page.$eval('.dv-sheet .sheet-title', (e) => e.textContent)));
+  check('titolo non in libreria: solo dove vederlo, niente da segnare', (await page.$$('.dv-sheet [data-seen], .dv-sheet .dv-other')).length === 0 && /Dove vederlo/.test(await page.$eval('.dv-sheet .sheet-title', (e) => e.textContent)));
   await page.waitForTimeout(350);
   check('con «Da guardare» e «Visto» la riga non esce dallo schermo', await wide());
   await shot('75-non-in-libreria.png');
@@ -170,7 +184,7 @@ fs.writeFileSync(LIB, JSON.stringify(lib));
   await page.click('[data-act=d-dove]');
   await page.waitForSelector('.dv-sheet .dv-msg');
   await page.waitForTimeout(300);
-  check('solo noleggio: «Su nessuna piattaforma» e solo Pirates', /nessuna piattaforma/.test(await page.$eval('.dv-sheet .dv-msg', (e) => e.textContent)) && (await page.$$('.dv-sheet .dv')).length === 1);
+  check('solo noleggio: «Su nessuna piattaforma» e solo Pirates', /nessuna piattaforma/.test(await page.$eval('.dv-sheet .dv-msg', (e) => e.textContent)) && (await page.$$('.dv-sheet .dv-grid:not(.dv-other) .dv')).length === 1);
   await shot('76-solo-noleggio.png');
   await closeSheet();
 

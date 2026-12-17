@@ -121,7 +121,7 @@ function dropAdTwins(list) {
   return list.filter((p) => mine.has(p.id) || !AD_VARIANT.test(p.n) || !names.has(p.n.replace(AD_VARIANT, '').toLowerCase()));
 }
 
-// «Dove vederlo»: prima le mie, nel mio ordine, poi le altre; «Pirates» c'è sempre.
+// La parte alta del foglio (dove vederlo): prima le mie, nel mio ordine, poi le altre; «Pirates» c'è sempre.
 export function watchList(list) {
   const mine = myPlatforms();
   const rank = new Map(mine.map((p, i) => [p.id, i]));
@@ -130,8 +130,8 @@ export function watchList(list) {
     .sort((a, b) => a.r - b.r);
 }
 
-// «Dove l'ho visto»: le mie, quelle del titolo, Pirates, quelle già segnate (anche se il titolo da lì è
-// uscito), Cinema e DVD/Blu-ray.
+// Tutto quello che si può segnare come «l'ho visto lì»: le mie, quelle del titolo, Pirates, quelle già segnate
+// (anche se il titolo da lì è uscito), Cinema e DVD/Blu-ray.
 export function seenChoices(it, list) {
   const out = [...myPlatforms()];
   const add = (p) => { if (!out.some((x) => x.id === p.id)) out.push(p); };

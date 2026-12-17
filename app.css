@@ -875,7 +875,6 @@ img.img-off { visibility: hidden; }
   display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border-radius: 19px; flex: none;
   background: var(--velluto); border: 1px solid rgba(201, 179, 255, .14); color: var(--testo-2); font-weight: 800; font-size: 14px;
 }
-.dv-seg.seg { margin: 0 0 16px; }
 .dv-msg { margin: 0 0 12px; font-size: 13.5px; text-align: center; }
 .dv-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 6px; padding: 4px 0 8px; }
 .dv { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
@@ -885,8 +884,9 @@ img.img-off { visibility: hidden; }
 .dv-logo svg { width: 30px; height: 30px; }
 .dv-logo b { font: 700 20px var(--f-disp); }
 .dv-logo.pirate { background: #000; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
-.dv.mine .dv-logo, .dv.on .dv-logo { outline: 2px solid var(--lilla); outline-offset: 2px; box-shadow: 0 0 14px rgba(201, 179, 255, .4); }
+.dv.mine .dv-logo { outline: 2px solid var(--lilla); outline-offset: 2px; box-shadow: 0 0 14px rgba(201, 179, 255, .4); }
 .dv.mine .dv-name, .dv.on .dv-name { color: var(--testo); }
+.dv-other { margin-top: 8px; padding-top: 16px; border-top: 1px solid rgba(201, 179, 255, .14); }
 .dv-check { position: absolute; top: -6px; left: calc(50% + 17px); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--lilla); color: var(--notte); }
 .dv-check svg { width: 13px; height: 13px; }
 .plat-sec .reorder { padding: 0; }
