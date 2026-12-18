@@ -170,6 +170,28 @@ function applyOp(doc, op) {
       if (cur.size) doc.newsOff = [...cur]; else delete doc.newsOff;
       break;
     }
+    case 'arr': {
+      // «Ora su…» (js/arrivi.js), campo `arrivi` in cima a library.json: per titolo `v` = piattaforme già
+      // viste, `n` = quelle mie arrivate dopo ({ id: quando }), `x` = avvisi tolti. `v` cresce soltanto e un
+      // arrivo è quello che non c'era ancora: riapplicarla non cambia niente e due dispositivi si uniscono.
+      const all = (doc.arrivi ||= {});
+      for (const [k, ids] of Object.entries(op.seen || {})) {
+        const cur = all[k];
+        if (!cur) { all[k] = { v: [...ids] }; continue; }
+        for (const id of ids) {
+          if (cur.v.includes(id)) continue;
+          cur.v.push(id);
+          if (op.mine.includes(id)) (cur.n ||= {})[id] = op.at;
+        }
+      }
+      for (const [k, ids] of Object.entries(op.off || {})) if (all[k]) all[k].x = [...new Set([...(all[k].x || []), ...ids])];
+      for (const [k, ids] of Object.entries(op.on || {})) {
+        if (!all[k]?.x) continue;
+        all[k].x = all[k].x.filter((id) => !ids.includes(id));
+        if (!all[k].x.length) delete all[k].x;
+      }
+      break;
+    }
     case 'link': {
       // Collezione: titoli collegati a mano (`links`) e collegamenti automatici nascosti (`nolinks`).
       // add/rm/hide/show: aggiungere quello che c'è già o togliere quello che non c'è non cambia niente,

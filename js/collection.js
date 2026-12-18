@@ -323,10 +323,14 @@ export function rememberResult(k, r, en) {
   // uscita italiana (solo film): la dicono i dettagli; un risultato di ricerca tiene quella già saputa,
   // a meno che l'uscita internazionale sia cambiata
   const fresh = details && k.startsWith('movie:');
-  const ri = fresh ? italianDates(r).date : (old?.d === d ? old.ri : undefined);
+  const it = fresh ? italianDates(r) : null;
+  const ri = it ? it.date : (old?.d === d ? old.ri : undefined);
+  // e quella in digitale (null = TMDB non ne ha), per le carte delle Novità
+  const dg = it ? it.digital : (old?.d === d ? old.dg : undefined);
   miniCache()[k] = {
     t, p: r.poster_path || null, d,
     ...(ri !== undefined ? { ri, riAt: fresh ? Date.now() : old.riAt } : {}),
+    ...(dg !== undefined ? { dg } : {}),
     a: isAnimeResult({ genre_ids: r.genre_ids || (r.genres || []).map((g) => g.id), original_language: r.original_language, origin_country: r.origin_country }),
     l: r.original_language || old?.l || '',
     ...(r.adult ? { x: 1 } : {}),
@@ -344,19 +348,23 @@ function metaDate(type, m) {
   return m.ad || (m.ss || []).filter((s) => s[0] > 0 && s[2]).map((s) => s[2]).sort()[0] || (m.y ? String(m.y) : '');
 }
 
-// Un film recente in cache di cui non si sa l'uscita italiana (salvato prima, o arrivato da una ricerca), o
-// non ancora uscito e non ricontrollato da una settimana: i suoi dettagli si richiedono.
+// Un film recente in cache di cui non si sa l'uscita italiana o quella digitale (salvato prima, o arrivato da
+// una ricerca), oppure non ancora uscito in sala o ancora senza digitale e non ricontrollato da una settimana:
+// i suoi dettagli si richiedono.
 export function needsItalian(c, now = Date.now()) {
   if ((c.d || '') < String(new Date().getFullYear() - 1)) return false;
-  if (c.ri === undefined) return true;
-  return (c.ri || c.d) > today() && now - (c.riAt || 0) > 7 * DAY;
+  if (c.ri === undefined || c.dg === undefined) return true;
+  const out = c.ri || c.d;
+  // non ancora uscito, o uscito da meno di un anno e ancora senza la data in digitale (TMDB la aggiunge dopo)
+  const yearAgo = new Date(Date.now() - 365 * DAY).toISOString().slice(0, 10);
+  return (out > today() || (!c.dg && out > yearAgo)) && now - (c.riAt || 0) > 7 * DAY;
 }
 
 // va chiesto a TMDB: mai visto, vecchio, o un film senza saga o uscita italiana
 const wanted = (k, c, now) => !c || now - c.at > MINI_TTL
   || (k.startsWith('movie:') && !c.gone && (c.co === undefined || needsItalian(c, now)));
 
-// { t, p, d, ri, a, l, co, lib, x, nw } oppure null se non si sa ancora (a = anime, l = lingua originale, x = per
+// { t, p, d, ri, dg, a, l, co, lib, x, nw } oppure null se non si sa ancora (a = anime, l = lingua originale, x = per
 // adulti, nw = notiziario/reality/talk show)
 export function miniOf(key) {
   const [type] = key.split(':');
@@ -367,7 +375,7 @@ export function miniOf(key) {
     const c = m ? null : miniCache()[key];
     const a = m || typeof it?.anime === 'boolean' ? isAnime(it || {}, m) : (c && !c.gone ? c.a : null);
     const nw = m ? (m.g || []).some((g) => NOT_SHOWN.has(g)) : !!c?.nw;
-    return { t, p: it?.poster || m?.p || c?.p || null, d: metaDate(type, m) || c?.d || (it?.year ? String(it.year) : ''), ri: m ? m.ri : c?.ri, a, l: m?.l || c?.l || '', co: m ? m.co : c?.co, lib: !!it, ...(nw ? { nw: 1 } : {}) };
+    return { t, p: it?.poster || m?.p || c?.p || null, d: metaDate(type, m) || c?.d || (it?.year ? String(it.year) : ''), ri: m ? m.ri : c?.ri, dg: m ? (m.dg || null) : c?.dg, riAt: m ? m.at : c?.riAt, a, l: m?.l || c?.l || '', co: m ? m.co : c?.co, lib: !!it, ...(nw ? { nw: 1 } : {}) };
   }
   const c = miniCache()[key];
   if (c && !c.gone) return c;

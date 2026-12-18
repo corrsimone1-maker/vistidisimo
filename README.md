@@ -24,6 +24,7 @@ Le serie e i film che ho visto. Web app personale (GitHub Pages) che sostituisce
 - **Cerca un regista**: dal menu ≡ della Libreria, per nome, senza passare da un suo film.
 - **Copertina in grande**: nella pagina di una serie o di un film tieni premuto su una copertina; un tocco ovunque la richiude.
 - **Saghe**: dal menu ≡ della Libreria, «Saghe» elenca quelle dei tuoi film con la percentuale vista.
+- **Ora su…**: tra le Novità, quando un titolo delle Novità o dei tuoi «Da guardare» arriva su una delle tue piattaforme (incluso nell'abbonamento o gratis) compare la carta «Ora su Prime Video» col logo; la × la toglie su ogni dispositivo. Nelle carte dei film c'è anche la data di uscita in digitale. Un giro in sottofondo controlla ogni titolo una volta a settimana.
 - **Nuova stagione**: quando esce una stagione nuova di una serie che segui, all'apertura compare una finestra (una volta sola).
 - **Mancano** e **Trailer**: nella pagina di una serie quanti episodi e quanto tempo mancano; il trailer di TMDB, se c'è.
 - **Esporta per altre app** (Impostazioni): film per Letterboxd, tutto per Simkl. Il backup completo resta `library.json`.
@@ -39,6 +40,7 @@ La barra sotto ogni locandina si riempie con l'avanzamento e ha il colore dello 
 - `js/actions.js` — azioni dell'utente
 - `js/tmdb.js` — TMDB
 - `js/providers.js`, `js/views/dove.js` — «Dove»: piattaforme da TMDB, foglio e filtri
+- `js/arrivi.js`, `js/novita.js` — Novità e «Ora su…»: arrivi sulle tue piattaforme, giro in sottofondo
 - `js/jikan.js`, `js/mal.js`, `js/filler.js` — MyAnimeList tramite Jikan: film, OVA e spin-off degli anime, filler
 - `js/wikidata.js`, `js/collection.js`, `js/views/collezione.js` — Collezione
 - `js/views/` — le schermate

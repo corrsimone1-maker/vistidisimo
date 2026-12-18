@@ -812,6 +812,12 @@ img.img-off { visibility: hidden; }
 .nv-when { font-size: 12.5px; font-weight: 700; color: var(--testo-2); }
 .nv-when.soon { color: var(--blu); }
 .nv-from { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; line-height: 1.3; font-weight: 650; color: var(--lilla); }
+.nv.now {
+  background: linear-gradient(150deg, rgba(76, 201, 255, .14), rgba(201, 179, 255, .06) 70%, transparent), var(--velluto);
+  box-shadow: 0 0 0 1px rgba(76, 201, 255, .45), 0 0 16px rgba(76, 201, 255, .16);
+}
+.nv-on { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 800; line-height: 1.3; }
+.nv-logo { width: 24px; height: 24px; flex: none; border-radius: 6px; object-fit: cover; }
 .nv-x {
   position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; border-radius: 50%;
   display: grid; place-items: center; color: var(--testo-3);

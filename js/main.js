@@ -12,7 +12,7 @@ import { renderSettings, settingsActions } from './views/settings.js';
 import { checkNewSeasons } from './views/newseason.js';
 import { renderSaga, renderSagas } from './views/saga.js';
 import { renderCollezione, collezioneActions } from './views/collezione.js';
-import { renderNews, newsActions, scanNews } from './novita.js';
+import { renderNews, newsActions, scanNews, scanProviders } from './novita.js';
 import { initPosterZoom } from './views/zoom.js';
 import { doveActions } from './views/dove.js';
 
@@ -259,10 +259,15 @@ window.__vdsBooted = true;
 
 // Libreria appena scaricata: avviso delle stagioni nuove con i dati TMDB che ci sono già, poi di nuovo
 // quando sono aggiornati (una stagione uscita oggi arriva di solito da lì). Poi, in sottofondo, le Novità
-// delle Collezioni (js/novita.js).
+// delle Collezioni (js/novita.js) e gli arrivi sulle piattaforme (js/arrivi.js).
 function afterPull() {
   checkNewSeasons();
-  const then = () => { checkNewSeasons(); scanNews().catch(() => {}); };
+  const then = () => {
+    checkNewSeasons();
+    // i «Da guardare» subito; i titoli delle Novità dopo il giro, quando la Collezione li ha trovati
+    scanProviders().catch(() => {});
+    scanNews().catch(() => {}).then(() => scanProviders()).catch(() => {});
+  };
   refreshMeta().then(then, then);
 }
 

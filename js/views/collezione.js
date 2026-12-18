@@ -151,7 +151,7 @@ function compute(key, x, src, { fetch }) {
       if (!fits(e, { ...mi, a: e.a })) continue;
       out.set(k, e);
       // i film di una saga arrivano con la sola uscita internazionale: per quelli recenti si chiede l'italiana
-      if (!mi?.lib && needsItalian({ d: e.d, ri: mi?.ri, riAt: mi?.riAt })) needCo.push(k);
+      if (!mi?.lib && needsItalian({ d: e.d, ri: mi?.ri, dg: mi?.dg, riAt: mi?.riAt })) needCo.push(k);
     }
   }
   const list = [...out.values()];

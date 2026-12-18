@@ -9,6 +9,9 @@
 // alla libreria; con la × lo togli tu (operazione `news`, campo `newsOff` di library.json: vale su ogni
 // dispositivo).
 //
+// In cima alla riga ci sono le carte «Ora su …» (js/arrivi.js): titoli delle Novità o «Da guardare» arrivati
+// su una delle sue piattaforme. Un titolo delle Novità arrivato ha una carta sola, quella.
+//
 // In sottofondo (`scanNews`, dopo l'aggiornamento dei dati di TMDB a ogni apertura dell'app) si rifanno le
 // fonti della Collezione dei titoli guardati, dai mai controllati e poi da quelli controllati da più tempo:
 // Wikidata e la ricerca per nome (copie di 7 giorni), le saghe, i dati dei titoli collegati; gli stessi
@@ -18,8 +21,9 @@ import { html, raw, icon, img, kindBadge, fmtDay, today, toast } from './ui.js';
 import { LS, S, lib, item, metaOf, dispatch, notify } from './store.js';
 import { tmdbToken } from './tmdb.js';
 import { fetchWiki, cachedWiki } from './wikidata.js';
-import { fetchByTitle, cachedByTitle, fetchByCast, castAge, ensureMiniAsync } from './collection.js';
-import { hasWatched } from './derive.js';
+import { fetchByTitle, cachedByTitle, fetchByCast, castAge, ensureMiniAsync, miniOf } from './collection.js';
+import { hasWatched, isAnime } from './derive.js';
+import { arrivals, scanArrivals } from './arrivi.js';
 import { loadSaga } from './views/saga.js';
 import { cachedCollection, xFromMeta } from './views/collezione.js';
 import { titleOf } from './views/common.js';
@@ -131,12 +135,25 @@ export async function scanNews({ perRun = PER_RUN, castPerRun = CAST_PER_RUN } =
   }
 }
 
+// il giro di «Ora su…» (js/arrivi.js) sui titoli delle Novità e sui «Da guardare»
+export const scanProviders = () => scanArrivals(newsList().map((e) => e.key));
+
 // ---------- disegno ----------
+const dayOf = (d, t) => fmtDay(d, { year: d.slice(0, 4) !== t.slice(0, 4) });
+
+// uscita in digitale in Italia di un film, se TMDB ce l'ha
+const digitalOf = (key) => (key.startsWith('movie:') ? metaOf(key)?.dg || miniOf(key)?.dg || null : null);
+
 function whenOf(e, t) {
   const movie = e.key.startsWith('movie:');
   const kind = `${movie ? 'Film' : 'Serie'}${e.a ? ' anime' : ''}`;
-  const day = fmtDay(e.d, { year: e.d.slice(0, 4) !== t.slice(0, 4) });
-  return `${kind} · ${e.d > t ? `esce il ${day}` : `${movie ? 'uscito' : 'uscita'} il ${day}`}`;
+  const dg = digitalOf(e.key);
+  const line = (d, text) => html`<span class="nv-when${d > t ? ' soon' : ''}">${text}</span>`;
+  const digital = (d) => `in digitale ${d > t ? 'il' : 'dal'} ${dayOf(d, t)}`;
+  // uscito direttamente in digitale: un dato solo
+  if (dg === e.d) return line(e.d, `${kind} · ${digital(dg)}`);
+  const first = line(e.d, `${kind} · ${e.d > t ? `esce il ${dayOf(e.d, t)}` : `${movie ? 'uscito' : 'uscita'} il ${dayOf(e.d, t)}`}`);
+  return dg ? html`${first}${line(dg, digital(dg).replace('in', 'In'))}` : first;
 }
 
 function fromOf(e) {
@@ -145,40 +162,73 @@ function fromOf(e) {
   return `Collezione di ${name(e.from[0])}${more ? ` e di ${more === 1 ? name(e.from[1]) : `altri ${more}`}` : ''}`;
 }
 
-function newsCard(e, t) {
-  const [type, id] = e.key.split(':');
-  return html`<a class="nv" href="#/t/${type}/${id}" data-key="${e.key}">
-    <span class="nv-img">${e.p ? html`<img loading="lazy" decoding="async" src="${img(e.p, 'w185')}" alt="">` : ''}${kindBadge({ type, anime: e.a })}</span>
+// «Amazon Prime Video» → «Prime Video», senza «with Ads»
+const platformName = (p) => p.n.replace(/\s+(?:(?:basic|standard)\s+)?with ads$/i, '').replace(/^Amazon (?=Prime Video)/, '');
+
+function card({ key, type, title, poster, anime }, lines, act, label) {
+  const id = key.split(':')[1];
+  return html`<a class="nv${act === 'arr-off' ? ' now' : ''}" href="#/t/${type}/${id}" data-key="${key}">
+    <span class="nv-img">${poster ? html`<img loading="lazy" decoding="async" src="${img(poster, 'w185')}" alt="">` : ''}${kindBadge({ type, anime })}</span>
     <span class="nv-txt">
-      <b class="nv-t">${e.t}</b>
-      <span class="nv-when${e.d > t ? ' soon' : ''}">${whenOf(e, t)}</span>
-      <span class="nv-from">${fromOf(e)}</span>
+      <b class="nv-t">${title}</b>
+      ${lines}
     </span>
-    <button class="nv-x" data-act="news-off" data-key="${e.key}" aria-label="Togli dalle novità">${icon.x}</button>
+    <button class="nv-x" data-act="${act}" data-key="${key}" aria-label="${label}">${icon.x}</button>
   </a>`;
+}
+
+function newsCard(e, t) {
+  const type = e.key.split(':')[0];
+  return card({ key: e.key, type, title: e.t, poster: e.p, anime: e.a },
+    html`${whenOf(e, t)}<span class="nv-from">${fromOf(e)}</span>`, 'news-off', 'Togli dalle novità');
+}
+
+// la carta «Ora su …»; `e` è la voce delle Novità, se il titolo è lì
+function arrivalCard(a, e) {
+  const type = a.key.split(':')[0];
+  const it = item(a.key);
+  const m = metaOf(a.key);
+  const [first, ...more] = a.on;
+  const logos = a.on.map((p) => (p.l ? html`<img class="nv-logo" loading="lazy" decoding="async" src="${img(p.l, 'w92')}" alt="">` : ''));
+  const info = e
+    ? { key: a.key, type, title: e.t, poster: e.p, anime: e.a }
+    : { key: a.key, type, title: titleOf(a.key, it, m), poster: it?.poster || m?.p || null, anime: isAnime(it || {}, m) };
+  return card(info, html`<span class="nv-on">${logos}<span>Ora su ${platformName(first)}${more.length ? ` +${more.length}` : ''}</span></span>
+    ${e ? html`<span class="nv-from">${fromOf(e)}</span>` : ''}`, 'arr-off', 'Togli l’avviso');
+}
+
+// prima gli «Ora su», poi le altre Novità (senza ripetere i titoli già lì)
+function allCards() {
+  const news = newsList();
+  const byKey = new Map(news.map((e) => [e.key, e]));
+  const now = arrivals(new Set(byKey.keys()));
+  const taken = new Set(now.map((a) => a.key));
+  return { now: now.map((a) => [a, byKey.get(a.key)]), news: news.filter((e) => !taken.has(e.key)) };
 }
 
 // la riga in Home (niente se non c'è niente)
 export function newsRow() {
-  const list = newsList();
-  if (!list.length) return '';
+  const { now, news } = allCards();
+  const n = now.length + news.length;
+  if (!n) return '';
   const t = today();
   return html`<section class="row news">
-    <div class="row-head"><h2>Novità</h2><a class="row-all" href="#/novita">Tutte <span>${list.length}</span></a></div>
-    <div class="scroller nv-row" data-scroll="h-novita">${list.slice(0, 20).map((e) => newsCard(e, t))}</div>
+    <div class="row-head"><h2>Novità</h2><a class="row-all" href="#/novita">Tutte <span>${n}</span></a></div>
+    <div class="scroller nv-row" data-scroll="h-novita">${now.map(([a, e]) => arrivalCard(a, e))}${news.slice(0, Math.max(0, 20 - now.length)).map((e) => newsCard(e, t))}</div>
   </section>`;
 }
 
 // #/novita
 export function renderNews() {
-  const list = newsList();
+  const { now, news } = allCards();
+  const n = now.length + news.length;
   const t = today();
   return html`
   <header class="page-top">
     <button class="icon-btn back" data-act="back" aria-label="Indietro">${icon.back}</button>
-    <h1>Novità</h1><span class="count">${list.length}</span>
+    <h1>Novità</h1><span class="count">${n}</span>
   </header>
-  ${list.length ? html`<div class="nv-list">${list.map((e) => newsCard(e, t))}</div>` : html`<p class="row-empty">${raw('Nessuna novità.')}</p>`}`;
+  ${n ? html`<div class="nv-list">${now.map(([a, e]) => arrivalCard(a, e))}${news.map((e) => newsCard(e, t))}</div>` : html`<p class="row-empty">${raw('Nessuna novità.')}</p>`}`;
 }
 
 // ---------- azioni ----------
@@ -188,5 +238,16 @@ export const newsActions = {
     const title = newsList().find((e) => e.key === key)?.t || key;
     dispatch({ op: 'news', off: [key], msg: `Toglie ${title} dalle novità` });
     toast('Tolto dalle novità', { label: 'Annulla', run: () => dispatch({ op: 'news', on: [key], msg: `Rimette ${title} nelle novità` }) });
+  },
+  // × su «Ora su …»: toglie l'avviso; se il titolo è anche una Novità toglie pure quella (la carta è una)
+  'arr-off': (el) => {
+    const key = el.dataset.key;
+    const { now } = allCards();
+    const [a, e] = now.find(([x]) => x.key === key) || [];
+    if (!a) return;
+    const title = e?.t || item(key)?.title || key;
+    const ids = { [key]: a.on.map((p) => p.id) };
+    dispatch({ op: 'arr', off: ids, msg: `Toglie l'avviso di ${title}` }, e && { op: 'news', off: [key], msg: `Toglie ${title} dalle novità` });
+    toast('Tolto dalle novità', { label: 'Annulla', run: () => dispatch({ op: 'arr', on: ids, msg: `Rimette l'avviso di ${title}` }, e && { op: 'news', on: [key], msg: `Rimette ${title} nelle novità` }) });
   },
 };

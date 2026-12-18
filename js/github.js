@@ -110,7 +110,7 @@ export async function ghPut(path, text, sha, message) {
 export function serialize(doc) {
   const parts = [];
   for (const [k, v] of Object.entries(doc)) {
-    if (v && typeof v === 'object' && !Array.isArray(v) && (k === 'items')) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && (k === 'items' || k === 'arrivi')) {
       const rows = Object.entries(v).map(([ik, iv]) => `${JSON.stringify(ik)}:${JSON.stringify(iv)}`);
       parts.push(`${JSON.stringify(k)}:{\n${rows.join(',\n')}\n}`);
     } else if (Array.isArray(v) && k === 'lists') {
