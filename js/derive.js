@@ -175,6 +175,8 @@ export const NEW_SEASON_DAYS = 30;
 const FOLLOWED = new Set(['watching', 'uptodate', 'completed']);
 export function newSeason(it, m, t = today()) {
   if (!it || it.type !== 'tv' || !m || !FOLLOWED.has(it.status)) return null;
+  // mentre aspetto che finisca la stagione, avviso solo quando è finita (finestra «Stagione completa»)
+  if (isWaiting(it)) return null;
   const le = m.le && m.le[0] > 0 ? m.le : null;
   let cand = null;
   for (const s of seasons(m)) {
@@ -195,6 +197,55 @@ export function newSeason(it, m, t = today()) {
   if (le && le[0] > n) k = cnt;
   else if (le && le[0] === n) { const [first] = epRange(m, n); k = Math.max(1, Math.min(cnt, le[1] - first + 1)); }
   return { n, d, k, cnt };
+}
+
+// ---- aspetto che finisca ----
+// Etichetta `wait` (numero della stagione che aspetto, dal menu ⋯ del titolo) per le serie da guardare solo
+// quando la stagione è completa. `waited` = ultima stagione per cui la finestra «Stagione completa» è già
+// stata mostrata (come `announced`), così compare una volta sola su ogni dispositivo.
+
+// Tutti gli episodi della stagione n sono usciti? Serve `le` (ultimo uscito): senza non si può dire. Se TMDB
+// ha ancora un «prossimo episodio» in quella stessa stagione, non è finita (alcune serie elencano solo gli
+// episodi già usciti, e il numero della stagione sembrerebbe pieno).
+export function seasonAired(m, n) {
+  const s = seasons(m).find((x) => x[0] === n);
+  if (!s || !s[1]) return false;
+  const le = m.le && m.le[0] > 0 ? m.le : null;
+  if (!le) return false;
+  if (m.ne && m.ne[0] === n) return false;
+  if (le[0] > n) return true;
+  return le[0] === n && le[1] >= epRange(m, n)[1];
+}
+
+// La stagione che si può aspettare: quella del prossimo episodio (in corso, o la prossima se sei tra due
+// stagioni); senza prossimo episodio, l'ultima uscita se non è finita. 0 = niente da aspettare.
+export function waitSeason(m) {
+  if (!m) return 0;
+  if (m.ne && m.ne[0] > 0 && seasons(m).some((s) => s[0] === m.ne[0])) return m.ne[0];
+  const le = m.le && m.le[0] > 0 ? m.le : null;
+  if (le && seasons(m).some((s) => s[0] === le[0]) && !seasonAired(m, le[0])) return le[0];
+  return 0;
+}
+
+// Etichetta accesa: la stagione che aspetto, se non ho già visto la finestra.
+export const isWaiting = (it) => !!it && it.type === 'tv' && it.wait > 0 && it.wait > (it.waited || 0);
+
+// Hai visto tutta la stagione n (tutti i suoi episodi)?
+function seasonWatched(it, m, n) {
+  const [first, last] = epRange(m, n);
+  if (last < first) return false;
+  for (let e = first; e <= last; e++) if (!isWatched(it, n, e)) return false;
+  return true;
+}
+
+// Stagione aspettata finita: { n, d, cnt, seen }. `d` = giorno dell'ultimo episodio (se si sa), `seen` = l'hai
+// già vista tutta (allora l'avviso non serve: l'etichetta si toglie senza finestra).
+export function waitDone(it, m) {
+  if (!isWaiting(it) || !m || it.status === 'dropped') return null;
+  const n = it.wait;
+  if (!seasonAired(m, n)) return null;
+  const s = seasons(m).find((x) => x[0] === n);
+  return { n, d: m.le && m.le[0] === n ? m.le[2] || '' : '', cnt: s[1], seen: seasonWatched(it, m, n) };
 }
 
 // ---- rivisioni ----

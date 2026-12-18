@@ -148,6 +148,21 @@ function applyOp(doc, op) {
       // (o riceverne una vecchia da un altro dispositivo) non fa riapparire un avviso.
       if (it && op.n > (it.announced || 0)) it.announced = op.n;
       break;
+    case 'wait':
+      // etichetta «Aspetto che finisca»: n = stagione aspettata (valore assoluto), 0 la toglie.
+      // Riapplicarla due volte dà lo stesso risultato.
+      if (!it) break;
+      if (op.n > 0) it.wait = op.n; else delete it.wait;
+      break;
+    case 'wan':
+      // finestra «Stagione completa» già mostrata fino alla stagione n (`waited`, tiene il massimo come `ann`,
+      // così un avviso vecchio di un altro dispositivo non la fa riapparire). Toglie l'etichetta se era quella
+      // stagione (o una prima) e segna anche `announced`, così non compare in più «Nuova stagione».
+      if (!it) break;
+      if (op.n > (it.waited || 0)) it.waited = op.n;
+      if (op.n > (it.announced || 0)) it.announced = op.n;
+      if (it.wait > 0 && it.wait <= op.n) delete it.wait;
+      break;
     case 'plat':
       // «Le mie piattaforme», in ordine di preferenza: l'elenco intero (valore assoluto, vale l'ultimo)
       if (op.list?.length) doc.platforms = op.list.map((p) => ({ ...p })); else delete doc.platforms;

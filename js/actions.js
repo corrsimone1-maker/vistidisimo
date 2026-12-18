@@ -1,6 +1,6 @@
 // Azioni dell'utente: ognuna produce operazioni sulla libreria.
 import { dispatch, item, lib, metaOf, ensureMeta } from './store.js';
-import { autoStatus, unwatchedBefore, unwatchedAired, rewatchOf, watchedList, isWatched, seriesTimes } from './derive.js';
+import { autoStatus, unwatchedBefore, unwatchedAired, rewatchOf, watchedList, isWatched, seriesTimes, waitSeason } from './derive.js';
 import { today, toast, statusLabel, fmtClock } from './ui.js';
 
 const nowIso = () => new Date().toISOString();
@@ -192,6 +192,17 @@ export function setNote(key, text) {
   const v = (text || '').trim().slice(0, NOTE_MAX);
   if ((it.note || '') === v) return;
   dispatch({ op: 'set', key, fields: { note: v || undefined }, msg: v ? `Post-it su ${it.title}` : `Toglie il post-it a ${it.title}` });
+}
+
+// «Aspetto che finisca» (menu ⋯ del titolo): etichetta sulla stagione in corso (o la prossima) di una serie.
+// Quando tutti i suoi episodi sono usciti compare una volta sola la finestra «Stagione completa».
+export function setWait(key, on) {
+  const it = item(key);
+  if (!it || it.type !== 'tv') return;
+  const n = on ? waitSeason(metaOf(key)) : 0;
+  if (on && !n) return;
+  if ((it.wait || 0) === n) return;
+  dispatch({ op: 'wait', key, n, msg: n ? `${it.title}: aspetto la fine della stagione ${n}` : `${it.title}: non aspetto più` });
 }
 
 export function setRating(key, value) {

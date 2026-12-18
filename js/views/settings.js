@@ -6,7 +6,7 @@ import { watchedCount, isAnime } from '../derive.js';
 import { letterboxdCsv, simklCsv, ensureTvIds, tvIdsMissing, exportName } from '../export.js';
 import { platformsSection } from './dove.js';
 
-export const VERSION = '55';
+export const VERSION = '56';
 let busy = false;
 let note = '';
 let simklJob = null; // { done, total } mentre prepara il file per Simkl

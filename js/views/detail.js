@@ -1,7 +1,7 @@
 import { html, raw, icon, img, fmtRating, fmtDay, today, statusLabel, openSheet, confirmSheet, promptSheet, toast, kindBadge, tube, esc, fmtClock } from '../ui.js';
 import { item, metaOf, lib, putMeta, scheduleMetaSave } from '../store.js';
 import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, fetchTrailer, nonLatin, romajiFromTitles, italianDates } from '../tmdb.js';
-import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes } from '../derive.js';
+import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason } from '../derive.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
 import { titleOf, seenTitles } from './common.js';
@@ -237,6 +237,29 @@ function noteChip(it) {
   return html`<button class="note-chip" data-act="d-note" aria-label="Post-it">!</button>`;
 }
 
+// «Aspetto che finisca» (chiesto da Simo il 18/12/2026): etichetta che si imposta dal menu ⋯ del titolo; se
+// c'è, accanto al ↻ e al post-it compare una clessidra che apre il foglio per toglierla. Quando la stagione
+// aspettata è completa compare una volta sola la finestra «Stagione completa» (js/views/newseason.js).
+function waitChip(it) {
+  if (!(it?.wait > 0)) return '';
+  return html`<button class="wait-chip" data-act="d-wait" aria-label="Aspetto che finisca la stagione ${it.wait}">${icon.hourglass}</button>`;
+}
+
+function waitSheet() {
+  const key = cur.key; const it = item(key);
+  if (!(it?.wait > 0)) return;
+  openSheet(String(html`
+    <h3 class="sheet-title">Aspetto che finisca</h3>
+    <p class="sheet-label">Stagione ${it.wait}</p>
+    <div class="sheet-actions">
+      <button class="btn danger-ghost" data-clear>Non aspetto più</button>
+      <button class="btn primary" data-close>Fatto</button>
+    </div>`), {
+    className: 'wait-sheet',
+    onMount: (el, close) => { el.querySelector('[data-clear]').onclick = () => { A.setWait(key, false); close(); }; },
+  });
+}
+
 function noteViewSheet() {
   const key = cur.key; const it = item(key);
   if (!it?.note) return;
@@ -381,7 +404,7 @@ export function renderDetail(type, id, rerender) {
         ${countries.length || trailer ? html`<div class="d-line">${countryChip(countries)}${trailer ? html`<button class="trailer-btn" data-act="d-trailer">${icon.play}Trailer</button>` : ''}</div>` : ''}
       </div>
     </div>
-    <div class="d-status"><div class="d-status-row">${statusArea}${rewatchChip(it)}${noteChip(it)}${tmdbToken() ? html`<button class="dove-chip" data-act="d-dove">Dove</button>` : ''}</div>${it ? tube(it.status, p) : ''}</div>
+    <div class="d-status"><div class="d-status-row">${statusArea}${rewatchChip(it)}${noteChip(it)}${waitChip(it)}${tmdbToken() ? html`<button class="dove-chip" data-act="d-dove">Dove</button>` : ''}</div>${it ? tube(it.status, p) : ''}</div>
     ${it ? html`<button class="rating-box ${it.rating != null ? 'has' : ''}" data-act="d-rate">
         ${it.rating != null ? html`<span class="rate-num">${fmtRating(it.rating)}</span><span class="rate-l">Il tuo voto<small>tocca per cambiarlo</small></span>` : html`<span class="rate-l">Dai un voto<small>da 0.1 a 10.0</small></span>`}
       </button>` : ''}
@@ -470,6 +493,7 @@ function moreSheet() {
       <button class="btn ghost" data-art="backdrop">${icon.image}Cambia banner</button>
     </div>
     <button class="btn ghost wide" data-pause>${icon.bookmark}${it.pause ? 'Cambia dove mi sono fermato' : 'Segna dove mi sono fermato'}</button>
+    ${it.type === 'tv' && (it.wait > 0 || waitSeason(m)) ? html`<button class="btn ghost wide" data-wait>${icon.hourglass}${it.wait > 0 ? 'Non aspetto più che finisca' : 'Aspetto che finisca'}</button>` : ''}
     <button class="btn ghost wide" data-note>${icon.note}${it.note ? 'Modifica il post-it' : 'Lascia un post-it'}</button>
     <button class="btn ghost wide" data-col>${icon.saga}Modifica la collezione</button>` : ''}
     <a class="btn ghost wide" href="https://www.themoviedb.org/${type}/${id}" target="_blank" rel="noopener">Apri su TMDB</a>
@@ -478,6 +502,7 @@ function moreSheet() {
       el.querySelectorAll('[data-art]').forEach((b) => { b.onclick = () => { close(); setTimeout(() => artworkSheet(key, b.dataset.art), 230); }; });
       el.querySelector('[data-pause]')?.addEventListener('click', () => { close(); setTimeout(() => openPauseEditor(key), 230); });
       el.querySelector('[data-note]')?.addEventListener('click', () => { close(); setTimeout(() => noteEditSheet(), 230); });
+      el.querySelector('[data-wait]')?.addEventListener('click', () => { A.setWait(key, !(item(key)?.wait > 0)); close(); });
       el.querySelector('[data-col]')?.addEventListener('click', () => { close(); setTimeout(() => collectionEditSheet(key), 230); });
       el.querySelectorAll('[data-anime]').forEach((b) => {
         b.onclick = () => { const v = b.dataset.anime; A.setAnime(key, v === 'auto' ? undefined : v === 'yes'); close(); };
@@ -746,6 +771,7 @@ export const detailActions = {
   'd-add': (el) => { A.setStatus(cur.key, el.dataset.st, info()); toast(el.dataset.st === 'completed' ? 'Segnato come visto' : 'Aggiunto a da guardare'); },
   'd-rw': () => rewatchSheet(),
   'd-note': () => noteViewSheet(),
+  'd-wait': () => waitSheet(),
   'd-dove': () => doveSheet(cur.key),
   'd-pause': () => openPauseEditor(cur.key),
   'd-lists': () => listsSheet(cur.key, info()),

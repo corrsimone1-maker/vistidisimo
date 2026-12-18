@@ -580,7 +580,14 @@ body:has(#sheet-root .sheet-wrap.in) #toast-root { bottom: auto; top: calc(var(-
 .art-sheet [data-reset][hidden] { display: none; }
 
 /* ---------- rivisioni ---------- */
-.d-status-row { display: flex; align-items: center; gap: 10px; }
+.d-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* «aspetto che finisca»: clessidra lilla accanto al ↻ e al post-it */
+.wait-chip {
+  display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; flex: none;
+  background: rgba(176, 140, 255, .14); border: 1px solid rgba(176, 140, 255, .55); color: var(--lilla);
+  box-shadow: 0 0 12px rgba(176, 140, 255, .18);
+}
+.wait-chip svg { width: 18px; height: 18px; }
 .rw-chip {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; min-width: 38px; padding: 0 10px; border-radius: 19px;
   background: var(--velluto); border: 1px solid rgba(201, 179, 255, .14); color: var(--testo-3);
