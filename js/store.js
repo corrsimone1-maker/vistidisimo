@@ -6,7 +6,7 @@
 // sovrascrivono a vicenda.
 import { ghGet, ghPut, serialize, GhError } from './github.js';
 import { tmdbToken, fetchDetails, metaFromDetails, pool } from './tmdb.js';
-import { airedCount, watchedCount, isAbsolute, epRange, nextEpisode, isEnded } from './derive.js';
+import { airedCount, watchedCount, isAbsolute, epRange, nextEpisode, isEnded, sameWhen } from './derive.js';
 import { today, statusLabel } from './ui.js';
 
 // Memoria del telefono (22/11/2026). localStorage è piccolo (circa 5 MB per sito, e questo sito è lo stesso di
@@ -147,6 +147,19 @@ function applyOp(doc, op) {
       // avviso «nuova stagione» già mostrato fino alla stagione n. Tiene il massimo, così riapplicarla
       // (o riceverne una vecchia da un altro dispositivo) non fa riapparire un avviso.
       if (it && op.n > (it.announced || 0)) it.announced = op.n;
+      break;
+    case 'nwhen':
+      // condizione del post-it (`noteWhen`, vedi derive.js): valore assoluto, `v` null la toglie. Cambiare
+      // la condizione la riarma (toglie `noteSeen`). Riapplicarla due volte dà lo stesso risultato.
+      if (!it) break;
+      delete it.noteSeen;
+      if (op.v) it.noteWhen = { ...op.v }; else delete it.noteWhen;
+      break;
+    case 'nseen':
+      // finestra del post-it a condizione già mostrata. Vale solo per la condizione `v` che si è vista: se
+      // nel frattempo (anche da un altro dispositivo) è stata cambiata, un avviso vecchio non la spegne.
+      if (!it?.noteWhen) break;
+      if (!op.v || sameWhen(it.noteWhen, op.v)) it.noteSeen = true;
       break;
     case 'wait':
       // etichetta «Aspetto che finisca»: n = stagione aspettata (valore assoluto), 0 la toglie.

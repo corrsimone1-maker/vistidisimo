@@ -248,6 +248,59 @@ export function waitDone(it, m) {
   return { n, d: m.le && m.le[0] === n ? m.le[2] || '' : '', cnt: s[1], seen: seasonWatched(it, m, n) };
 }
 
+// ---- post-it a condizione ----
+// Il post-it (`note`) di una serie può avere una condizione `noteWhen`: finché non scatta il (!) giallo non
+// compare; quando scatta si apre una volta in una finestra (`noteSeen` = già mostrata, come `announced`) e poi
+// resta un post-it normale. Condizioni: { k: 's', s, e } arrivo a S·E (quell'episodio è il prossimo da guardare
+// o l'hai già superato), { k: 'new', n } esce una nuova stagione (`n` = ultima stagione già uscita quando
+// l'hai impostata), { k: 'end' } finisco la serie (stato «completata»).
+
+// Episodio che viene dopo (s, e) nella numerazione dell'app (assoluta compresa); (0, 0) = prima di tutto.
+export function epAfter(m, s, e) {
+  const ss = seasons(m).filter((x) => x[1] > 0);
+  if (s <= 0) { const f = ss[0]; return f ? [f[0], epRange(m, f[0])[0]] : [1, 1]; }
+  if (ss.some((x) => x[0] === s) && e >= epRange(m, s)[1]) {
+    const nx = ss.find((x) => x[0] > s);
+    if (nx) return [nx[0], epRange(m, nx[0])[0]];
+  }
+  return [s, e + 1];
+}
+
+// Episodio che viene prima di (s, e); (0, 0) se è il primo; se la stagione prima non si conosce, fine
+// infinita (si raggiunge solo avendo visto una stagione dopo).
+export function epBefore(m, s, e) {
+  const [first] = epRange(m, s);
+  if (e > first) return [s, e - 1];
+  const pv = seasons(m).filter((x) => x[0] < s && x[1] > 0).pop();
+  if (pv) return [pv[0], epRange(m, pv[0])[1]];
+  return s > 1 ? [s - 1, Infinity] : [0, 0];
+}
+
+// «Arrivo a S·E»: l'ultimo episodio visto è almeno quello prima.
+export function epReached(it, m, s, e) {
+  const [ps, pe] = epBefore(m, s, e);
+  const [fs, fe] = furthest(it);
+  return fs > ps || (fs === ps && fe >= pe);
+}
+
+export function sameWhen(a, b) {
+  if (!a || !b) return !a && !b;
+  return a.k === b.k && (a.s || 0) === (b.s || 0) && (a.e || 0) === (b.e || 0) && (a.n || 0) === (b.n || 0);
+}
+
+// Post-it ancora in attesa della sua condizione: nascosto (niente (!)).
+export const noteHidden = (it) => !!it?.note && !!it.noteWhen && !it.noteSeen;
+
+// La condizione è scattata e la finestra non è ancora stata mostrata?
+export function noteDue(it, m) {
+  const w = it?.noteWhen;
+  if (!noteHidden(it) || it.type !== 'tv') return false;
+  if (w.k === 's') return epReached(it, m, w.s, w.e);
+  if (w.k === 'new') return !!m?.le && m.le[0] > 0 && m.le[0] > (w.n || 0);
+  if (w.k === 'end') return it.status === 'completed';
+  return false;
+}
+
 // ---- rivisioni ----
 // Quante volte in più (oltre la prima) è stato visto un episodio.
 export function rewatchOf(it, s, e) {

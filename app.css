@@ -611,6 +611,26 @@ body:has(#sheet-root .sheet-wrap.in) #toast-root { bottom: auto; top: calc(var(-
   color: var(--testo); font: 600 16px/1.5 var(--f-ui); outline: none; resize: none;
 }
 .note-field:focus { border-color: #ffe25a; }
+/* post-it a condizione: «Mostralo quando…» nel foglio di modifica e finestra gialla quando si avvera */
+.seg button:disabled { opacity: .35; }
+.nw-seg { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; gap: 2px; }
+.nw-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.nw-pick[hidden] { display: none; }
+.nw-st { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; text-align: center; padding: 6px; border-radius: 14px; background: var(--velluto); }
+.nw-st .icon-btn { width: 40px; height: 40px; }
+.nw-st .icon-btn:disabled { opacity: .3; }
+.nw-st small { display: block; font-size: 11.5px; font-weight: 700; color: var(--testo-3); }
+.nw-st b { display: block; font: 700 24px/1.15 var(--f-disp); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ns.nw {
+  background: #f7e58a; color: #2e2600;
+  box-shadow: 0 0 0 1px rgba(255, 226, 90, .8), 0 0 30px rgba(255, 226, 90, .3), 0 24px 60px rgba(0, 0, 0, .55);
+}
+.nw .ns-k { color: #2e2600; text-shadow: none; opacity: .7; }
+.nw .ns-list { gap: 8px; }
+.nw-card { display: flex; flex-direction: column; gap: 3px; padding: 11px 13px 12px; border-radius: 14px; background: rgba(46, 38, 0, .08); color: inherit; text-decoration: none; flex: none; }
+.nw-w { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .6; }
+.nw-t { font: 650 15px/1.3 var(--f-disp); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.nw-text { margin-top: 3px; font-size: 16px; line-height: 1.5; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rw-step { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; margin: 2px 0 6px; text-align: center; }
 .rw-step .icon-btn { width: 52px; height: 52px; }
 .rw-step-n { display: block; font: 700 60px/1 var(--f-disp); letter-spacing: -.05em; color: #fff; text-shadow: 0 0 8px rgba(76, 201, 255, .9), 0 0 26px rgba(76, 201, 255, .45); font-variant-numeric: tabular-nums; }

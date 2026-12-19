@@ -1,7 +1,7 @@
 import { html, raw, icon, img, fmtRating, fmtDay, today, statusLabel, openSheet, confirmSheet, promptSheet, toast, kindBadge, tube, esc, fmtClock } from '../ui.js';
 import { item, metaOf, lib, putMeta, scheduleMetaSave } from '../store.js';
 import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, fetchTrailer, nonLatin, romajiFromTitles, italianDates } from '../tmdb.js';
-import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason } from '../derive.js';
+import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason, seasons, epAfter, noteHidden } from '../derive.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
 import { titleOf, seenTitles } from './common.js';
@@ -233,7 +233,8 @@ function rewatchSheet() {
 // Post-it (chiesto da Simo il 15/11/2026): la nota si scrive dal menu ⋯ del titolo; se c'è, accanto al ↻
 // compare un cerchietto giallo con (!) che la apre. Niente riquadri nella pagina.
 function noteChip(it) {
-  if (!it?.note) return '';
+  // con una condizione ancora da raggiungere il (!) non c'è (js/views/notewhen.js lo fa comparire)
+  if (!it?.note || noteHidden(it)) return '';
   return html`<button class="note-chip" data-act="d-note" aria-label="Post-it">!</button>`;
 }
 
@@ -277,9 +278,32 @@ function noteViewSheet() {
 function noteEditSheet() {
   const key = cur.key; const it = item(key);
   if (!it) return;
+  // «Mostralo quando…» (18/12/2026): solo per le serie. Subito = il (!) c'è da subito, come sempre.
+  const tv = it.type === 'tv';
+  const m = tv ? metaOf(key) : null;
+  const saved = it.noteWhen || null;
+  // primo episodio non ancora raggiunto (il successivo al prossimo da guardare): da lì si può puntare
+  const minEp = epAfter(m, ...epAfter(m, ...furthest(it)));
+  const known = seasons(m).map((x) => x[0]);
+  const maxS = Math.max(known.length ? Math.max(...known) : 99, minEp[0], saved?.s || 0);
+  const lo = (s) => (s === minEp[0] ? minEp[1] : epRange(m, s)[0]);
+  const hi = (s) => Math.max(lo(s), known.includes(s) ? epRange(m, s)[1] : 99);
+  const canNew = !!(m?.le && m.le[0] > 0);
+  const canEnd = it.status !== 'completed';
   openSheet(String(html`
     <h3 class="sheet-title">Post-it</h3>
     <textarea class="note-field" rows="6" maxlength="${A.NOTE_MAX}" placeholder="Scrivi una nota" autocomplete="off" autocorrect="on"></textarea>
+    ${tv ? html`<p class="sheet-label">Mostralo quando…</p>
+    <div class="seg small nw-seg">
+      <button data-w="">Subito</button>
+      <button data-w="s">Arrivo a…</button>
+      <button data-w="new" ${canNew ? '' : 'disabled'}>Nuova stagione</button>
+      <button data-w="end" ${canEnd ? '' : 'disabled'}>Fine serie</button>
+    </div>
+    <div class="nw-pick" hidden>
+      <div class="nw-st"><button class="icon-btn round" data-st="s" data-d="-1" aria-label="Stagione precedente">${icon.minus}</button><span><small>Stagione</small><b data-v="s"></b></span><button class="icon-btn round" data-st="s" data-d="1" aria-label="Stagione successiva">${icon.plus}</button></div>
+      <div class="nw-st"><button class="icon-btn round" data-st="e" data-d="-1" aria-label="Episodio precedente">${icon.minus}</button><span><small>Episodio</small><b data-v="e"></b></span><button class="icon-btn round" data-st="e" data-d="1" aria-label="Episodio successivo">${icon.plus}</button></div>
+    </div>` : ''}
     <div class="sheet-actions">
       ${it.note ? html`<button class="btn danger-ghost" data-clear>Togli</button>` : html`<button class="btn ghost" data-close>Annulla</button>`}
       <button class="btn primary" data-ok>Salva</button>
@@ -288,7 +312,39 @@ function noteEditSheet() {
     onMount: (el, close) => {
       const ta = el.querySelector('textarea');
       ta.value = it.note || '';
-      el.querySelector('[data-ok]').onclick = () => { A.setNote(key, ta.value); close(); };
+      let kind = saved?.k || '';
+      let ps = saved?.k === 's' ? saved.s : minEp[0];
+      let pe = saved?.k === 's' ? saved.e : minEp[1];
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const paint = () => {
+        el.querySelectorAll('[data-w]').forEach((b) => b.classList.toggle('on', b.dataset.w === kind));
+        const pick = el.querySelector('.nw-pick');
+        if (!pick) return;
+        pick.hidden = kind !== 's';
+        el.querySelector('[data-v=s]').textContent = ps;
+        el.querySelector('[data-v=e]').textContent = pe;
+        const off = { 's-1': ps <= minEp[0], 's1': ps >= maxS, 'e-1': pe <= lo(ps), 'e1': pe >= hi(ps) };
+        el.querySelectorAll('[data-st]').forEach((b) => { b.disabled = off[b.dataset.st + b.dataset.d]; });
+      };
+      el.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { if (b.disabled) return; kind = b.dataset.w; paint(); }; });
+      el.querySelectorAll('[data-st]').forEach((b) => {
+        b.onclick = () => {
+          const d = Number(b.dataset.d);
+          if (b.dataset.st === 's') { ps = clamp(ps + d, minEp[0], maxS); pe = lo(ps); } else pe = clamp(pe + d, lo(ps), hi(ps));
+          paint();
+        };
+      });
+      paint();
+      el.querySelector('[data-ok]').onclick = () => {
+        let when; // undefined = non toccare (film)
+        if (tv) {
+          if (!kind) when = null;
+          else if (saved?.k === kind && (kind !== 's' || (saved.s === ps && saved.e === pe))) when = saved; // com'era: non si riarma
+          else when = kind === 's' ? { k: 's', s: ps, e: pe } : kind === 'new' ? { k: 'new', n: m.le[0] } : { k: 'end' };
+        }
+        A.setNote(key, ta.value, when);
+        close();
+      };
       el.querySelector('[data-clear]')?.addEventListener('click', () => { A.setNote(key, ''); close(); });
       setTimeout(() => ta.focus(), 250);
     },

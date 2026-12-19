@@ -116,7 +116,7 @@ export function checkNewSeasons() {
   // stagioni aspettate già viste tutte: via l'etichetta, niente finestra (riapplicabile, due dispositivi ok)
   if (list.silent.length) dispatch(...list.silent.map((x) => ({ op: 'wan', key: x.key, n: x.n, msg: `${x.it.title}: stagione ${x.n} già vista, tolgo l'attesa` })));
   if (!list.length) return;
-  if (document.visibilityState === 'hidden' || document.querySelector('#sheet-root .sheet-wrap')) {
+  if (document.visibilityState === 'hidden' || document.querySelector('#sheet-root .sheet-wrap, #sheet-root .nw-wrap')) {
     retry = setTimeout(checkNewSeasons, 1500);
     return;
   }

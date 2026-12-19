@@ -10,6 +10,7 @@ import { renderPerson } from './views/person.js';
 import { renderLists, renderList, listActions, listInputs, initReorder } from './views/lists.js';
 import { renderSettings, settingsActions } from './views/settings.js';
 import { checkNewSeasons } from './views/newseason.js';
+import { checkNoteWhen, watchNoteWhen } from './views/notewhen.js';
 import { renderSaga, renderSagas } from './views/saga.js';
 import { renderCollezione, collezioneActions } from './views/collezione.js';
 import { renderNews, newsActions, scanNews, scanProviders } from './novita.js';
@@ -219,6 +220,7 @@ window.addEventListener('hashchange', onHash);
 initReorder();
 initPosterZoom();
 subscribe(scheduleRerender);
+watchNoteWhen();
 // Rete che non risponde (4/11/2026: all'apertura «Load failed» su GitHub e tutte le locandine rotte, e restava
 // così finché non riaprivi l'app; di solito il Wi-Fi si sta ancora collegando o il telefono ha cambiato rete):
 // si riprova da soli, prima presto e poi più di rado finché l'app è aperta, subito quando il telefono dice che
@@ -262,8 +264,10 @@ window.__vdsBooted = true;
 // delle Collezioni (js/novita.js) e gli arrivi sulle piattaforme (js/arrivi.js).
 function afterPull() {
   checkNewSeasons();
+  checkNoteWhen();
   const then = () => {
     checkNewSeasons();
+    checkNoteWhen();
     // i «Da guardare» subito; i titoli delle Novità dopo il giro, quando la Collezione li ha trovati
     scanProviders().catch(() => {});
     scanNews().catch(() => {}).then(() => scanProviders()).catch(() => {});

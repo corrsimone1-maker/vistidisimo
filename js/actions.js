@@ -1,6 +1,6 @@
 // Azioni dell'utente: ognuna produce operazioni sulla libreria.
 import { dispatch, item, lib, metaOf, ensureMeta } from './store.js';
-import { autoStatus, unwatchedBefore, unwatchedAired, rewatchOf, watchedList, isWatched, seriesTimes, waitSeason } from './derive.js';
+import { autoStatus, unwatchedBefore, unwatchedAired, rewatchOf, watchedList, isWatched, seriesTimes, waitSeason, sameWhen } from './derive.js';
 import { today, toast, statusLabel, fmtClock } from './ui.js';
 
 const nowIso = () => new Date().toISOString();
@@ -186,12 +186,19 @@ export function rewatchSeason(key, s, delta = 1) {
 // Post-it: una nota libera su una serie o un film (`note` dell'item). Valore assoluto, quindi si può
 // riapplicare; vuoto = si toglie. Non cambia `last`.
 export const NOTE_MAX = 1000;
-export function setNote(key, text) {
+// `when` = condizione «Mostralo quando…» (vedi `noteHidden` in derive.js): undefined lascia quella che c'è,
+// null la toglie, un oggetto la imposta (solo serie, e solo con un testo: senza testo non c'è condizione).
+export function setNote(key, text, when) {
   const it = item(key);
   if (!it) return;
   const v = (text || '').trim().slice(0, NOTE_MAX);
-  if ((it.note || '') === v) return;
-  dispatch({ op: 'set', key, fields: { note: v || undefined }, msg: v ? `Post-it su ${it.title}` : `Toglie il post-it a ${it.title}` });
+  const ops = [];
+  if ((it.note || '') !== v) ops.push({ op: 'set', key, fields: { note: v || undefined }, msg: v ? `Post-it su ${it.title}` : `Toglie il post-it a ${it.title}` });
+  const cond = !v || it.type !== 'tv' ? null : when;
+  if (cond !== undefined && !sameWhen(cond, it.noteWhen || null)) {
+    ops.push({ op: 'nwhen', key, v: cond, msg: cond ? `Post-it di ${it.title} a condizione` : `Post-it di ${it.title} senza condizione` });
+  }
+  dispatch(...ops);
 }
 
 // «Aspetto che finisca» (menu ⋯ del titolo): etichetta sulla stagione in corso (o la prossima) di una serie.
