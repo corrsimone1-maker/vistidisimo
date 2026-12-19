@@ -1,6 +1,6 @@
 import { html, raw, icon, img, fmtRating, fmtDay, today, statusLabel, openSheet, confirmSheet, promptSheet, toast, kindBadge, tube, esc, fmtClock } from '../ui.js';
 import { item, metaOf, lib, putMeta, scheduleMetaSave } from '../store.js';
-import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, fetchTrailer, nonLatin, romajiFromTitles, italianDates } from '../tmdb.js';
+import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, castOf, fetchTrailer, nonLatin, romajiFromTitles, italianDates } from '../tmdb.js';
 import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason, seasons, epAfter, noteHidden } from '../derive.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
@@ -25,7 +25,7 @@ async function load(type, id) {
   const key = `${type}:${id}`;
   if (!tmdbToken()) return;
   try {
-    const d = await fetchDetails(type, id, { overview: true, credits: type === 'movie', titles: true });
+    const d = await fetchDetails(type, id, { overview: true, credits: true, titles: true });
     if (cur.key !== key) return;
     if (!d) { cur.err = 'TMDB non conosce questo titolo.'; repaint(); return; }
     cur.d = d;
@@ -99,6 +99,20 @@ function filmShotsOf(key) {
       .catch(() => filmShots.set(key, null));
   }
   return filmShots.get(key);
+}
+
+// Personaggi in fondo alla scheda: carta con la foto (dell'attore) e il nome del personaggio; l'attore non è
+// scritto, si vede solo toccando: apre fuori dall'app la ricerca col suo nome.
+function castSection(type, d) {
+  const cast = castOf(type, d);
+  if (!cast.length) return '';
+  return html`<section class="row d-cast">
+    <div class="row-head"><h2>Personaggi</h2></div>
+    <div class="scroller cast" data-scroll="cast-${cur.key.replace(':', '-')}">${cast.map((c) => html`<a class="cast-card" href="https://www.google.com/search?q=${encodeURIComponent(c.name)}" target="_blank" rel="noopener noreferrer">
+      <div class="cast-img">${c.photo ? html`<img loading="lazy" src="${img(c.photo, 'w185')}" alt="">` : html`<span>${[...c.role][0]}</span>`}</div>
+      <span class="cast-name">${c.role}</span>
+    </a>`)}</div>
+  </section>`;
 }
 
 function shotsSection(key) {
@@ -475,6 +489,7 @@ export function renderDetail(type, id, rerender) {
       ${inLists.length ? html`<div class="d-lists">${inLists.map((l) => html`<a class="chip-s link" href="#/lista/${encodeURIComponent(l.id)}">${l.title}</a>`)}</div>` : html`<p class="muted">Non è in nessuna lista.</p>`}
       <button class="btn ghost wide" data-act="d-lists">${icon.list}Gestisci liste</button>
     </section>
+    ${castSection(type, d)}
   </div>`;
 }
 

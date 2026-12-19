@@ -101,7 +101,7 @@ export const nonLatin = (s) => !!s && NON_LATIN.test(s);
 // titles: anche i titoli alternativi (servono al romaji, vedi romajiFromTitles)
 export async function fetchDetails(type, id, { overview = false, credits = false, titles = false } = {}) {
   // per le serie anche gli id esterni (TVDB, IMDb): servono per esportare verso altre app
-  const extra = [credits && 'credits', type === 'tv' && 'external_ids', type === 'movie' && 'release_dates', titles && 'alternative_titles'].filter(Boolean).join(',');
+  const extra = [credits && (type === 'movie' ? 'credits' : 'aggregate_credits'), type === 'tv' && 'external_ids', type === 'movie' && 'release_dates', titles && 'alternative_titles'].filter(Boolean).join(',');
   const d = await tm(`/${type}/${id}`, extra ? { append_to_response: extra } : {});
   if (!d) return d;
   const k = type === 'movie' ? 'title' : 'name';
@@ -186,6 +186,42 @@ export async function fetchEpisode(id, s, e) {
     air: d.air_date || null, rt: d.runtime || null,
     stills,
   };
+}
+
+// ---- personaggi ----
+// Il cast di un titolo come carte: [{ id, name (attore, solo per la ricerca), role (personaggio), photo }].
+// Film: i primi del cast. Serie: da `aggregate_credits`, i ruoli con almeno 2 episodi (se non ce n'è nessuno,
+// i primi); di un attore con più ruoli restano quelli importanti (almeno un quarto del suo ruolo più lungo).
+// TMDB non dice in quale episodio si scopre una cosa su un personaggio: i nomi sono quelli che ha lui.
+export const CAST_MAX = 24;
+const cleanRole = (r) => String(r || '').replace(/\((?:voice|voce|uncredited|archive footage|credit only|as [^)]*)\)/gi, '').replace(/\s+/g, ' ').trim();
+const SELF = /^(self|himself|herself|themselves|narrator)\b/i;
+export function castOf(type, d) {
+  const out = [];
+  const seen = new Set();
+  const add = (c, role) => {
+    const r = cleanRole(role);
+    if (!r || SELF.test(r) || !c?.name) return;
+    const k = `${c.id}|${r.toLowerCase()}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ id: c.id, name: c.name, role: r, photo: c.profile_path || null });
+  };
+  if (type === 'movie') {
+    for (const c of d?.credits?.cast || []) { add(c, c.character); if (out.length >= CAST_MAX) break; }
+    return out;
+  }
+  const people = d?.aggregate_credits?.cast || [];
+  for (const min of [2, 0]) {
+    for (const c of people) {
+      const roles = (c.roles || []).filter((r) => (r.episode_count || 0) >= min);
+      const top = Math.max(0, ...roles.map((r) => r.episode_count || 0));
+      for (const r of roles) if ((r.episode_count || 0) >= top * 0.25) add(c, r.character);
+      if (out.length >= CAST_MAX) break;
+    }
+    if (out.length) break;
+  }
+  return out.slice(0, CAST_MAX);
 }
 
 // ---- registi ----

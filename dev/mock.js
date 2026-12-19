@@ -179,7 +179,16 @@ function makeMocks(libPath, { animeKeys = new Set(), newSeasons = false, countri
         const t = epText(id, s, first + i, lang);
         return { episode_number: first + i, name: t.name || `Episodio ${first + i}`, overview: t.ov, air_date: aired ? `${2015 + s}-0${1 + (i % 9)}-1${i % 9}` : day(3 + i * 7), still_path: `/s_${id}_${s}_${i + 1}.jpg`, runtime: 44 };
       }) };
-    } else if ((m = p.match(/^\/tv\/(\d+)$/))) body = tvDetails(Number(m[1]));
+    } else if ((m = p.match(/^\/tv\/(\d+)$/))) {
+      body = tvDetails(Number(m[1]));
+      if ((u.searchParams.get('append_to_response') || '').includes('aggregate_credits')) {
+        body.aggregate_credits = { cast: [
+          { id: 911, name: 'Lui Protagonista', total_episode_count: 20, profile_path: '/a911.jpg', roles: [{ character: 'Adam', episode_count: 12 }, { character: 'Jonas', episode_count: 8 }, { character: 'Ragazzo', episode_count: 1 }] },
+          { id: 912, name: 'Lei Comprimaria', total_episode_count: 16, profile_path: null, roles: [{ character: 'Martha (voice)', episode_count: 16 }] },
+          { id: 913, name: 'Ospite Una Puntata', total_episode_count: 1, profile_path: '/a913.jpg', roles: [{ character: 'Barista', episode_count: 1 }] },
+        ] };
+      }
+    }
     else if ((m = p.match(/^\/movie\/(\d+)$/))) {
       body = movieDetails(Number(m[1]));
       // crediti: una regista finta (id 777) e due sceneggiatori, uno dei quali è anche lei
@@ -190,6 +199,11 @@ function makeMocks(libPath, { animeKeys = new Set(), newSeasons = false, countri
           { id: 778, name: 'Altro Autore', job: 'Writer', department: 'Writing' },
           { id: 779, name: 'Autore del Romanzo', job: 'Novel', department: 'Writing' },
         ] };
+        body.credits.cast = [
+          { id: 901, name: 'Attrice Prima', character: 'Anna Rossi', profile_path: '/a901.jpg', order: 0 },
+          { id: 902, name: 'Attore Secondo', character: 'Marco (voice)', profile_path: null, order: 1 },
+          { id: 903, name: 'Comparsa Sé', character: 'Self', profile_path: '/a903.jpg', order: 2 },
+        ];
       }
     } else if ((m = p.match(/^\/person\/(\d+)(\/movie_credits)?$/))) {
       // filmografia: alcuni film della libreria vera (Inception, Interstellar, Tenet), altri no,

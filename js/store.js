@@ -92,7 +92,14 @@ function applyOp(doc, op) {
       if (!it) doc.items[op.key] = { ...op.item };
       break;
     case 'set':
-      if (it) Object.assign(it, op.fields);
+      // `undefined` sparisce dal JSON della coda (localStorage): per togliere un campo si manda '' (note,
+      // poster, backdrop) e qui lo si cancella, così la rimozione resta anche se l'app si chiude prima del salvataggio
+      if (it) {
+        for (const [k, v] of Object.entries(op.fields || {})) {
+          if (v === undefined || (v === '' && (k === 'note' || k === 'poster' || k === 'backdrop'))) delete it[k];
+          else it[k] = v;
+        }
+      }
       break;
     case 'del':
       delete doc.items[op.key];

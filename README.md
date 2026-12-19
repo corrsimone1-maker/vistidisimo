@@ -28,6 +28,7 @@ Le serie e i film che ho visto. Web app personale (GitHub Pages) che sostituisce
 - **Nuova stagione**: quando esce una stagione nuova di una serie che segui, all'apertura compare una finestra (una volta sola).
 - **Aspetto che finisca**: dal menu ⋯ di una serie con una stagione in corso; accanto allo stato resta una clessidra. Quando tutti gli episodi di quella stagione sono usciti compare la finestra «Stagione completa» (una volta sola, su ogni dispositivo).
 - **Post-it a condizione**: nel foglio del post-it, «Mostralo quando…» arrivo a una stagione e un episodio, esce una nuova stagione, finisco la serie. Finché non succede il (!) giallo non c'è; poi compare una finestra gialla (una volta sola, su ogni dispositivo) e il post-it resta come gli altri.
+- **Personaggi**: in fondo alla scheda di ogni serie e film, le carte dei personaggi con la foto; toccandone una si apre la ricerca dell'attore.
 - **Mancano** e **Trailer**: nella pagina di una serie quanti episodi e quanto tempo mancano; il trailer di TMDB, se c'è.
 - **Esporta per altre app** (Impostazioni): film per Letterboxd, tutto per Simkl. Il backup completo resta `library.json`.
 - **Rivisioni**: quante volte hai rivisto un film, una serie intera, una stagione o un singolo episodio.

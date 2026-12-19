@@ -193,7 +193,7 @@ export function setNote(key, text, when) {
   if (!it) return;
   const v = (text || '').trim().slice(0, NOTE_MAX);
   const ops = [];
-  if ((it.note || '') !== v) ops.push({ op: 'set', key, fields: { note: v || undefined }, msg: v ? `Post-it su ${it.title}` : `Toglie il post-it a ${it.title}` });
+  if ((it.note || '') !== v) ops.push({ op: 'set', key, fields: { note: v }, msg: v ? `Post-it su ${it.title}` : `Toglie il post-it a ${it.title}` });
   const cond = !v || it.type !== 'tv' ? null : when;
   if (cond !== undefined && !sameWhen(cond, it.noteWhen || null)) {
     ops.push({ op: 'nwhen', key, v: cond, msg: cond ? `Post-it di ${it.title} a condizione` : `Post-it di ${it.title} senza condizione` });
@@ -231,7 +231,7 @@ export function setArtwork(key, kind, path) {
   const it = item(key);
   if (!it) return;
   const field = kind === 'backdrop' ? 'backdrop' : 'poster';
-  dispatch({ op: 'set', key, fields: { [field]: path || undefined }, msg: `${path ? 'Cambia' : 'Ripristina'} ${field === 'poster' ? 'la copertina' : 'il banner'} di ${it.title}` });
+  dispatch({ op: 'set', key, fields: { [field]: path || '' }, msg: `${path ? 'Cambia' : 'Ripristina'} ${field === 'poster' ? 'la copertina' : 'il banner'} di ${it.title}` });
 }
 
 export function setAnime(key, v) {

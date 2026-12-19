@@ -935,3 +935,15 @@ img.img-off { visibility: hidden; }
 .pl-sheet .btn.wide { margin-top: 14px; }
 .sort-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .dv-row:empty { display: none; }
+
+/* personaggi in fondo alla scheda: foto dell'attore e nome del personaggio */
+.d-cast { margin-top: 26px; margin-bottom: 8px; }
+.scroller.cast { grid-auto-columns: 92px; gap: 10px; }
+.cast-card { display: block; min-width: 0; color: inherit; text-decoration: none; }
+.cast-img {
+  position: relative; aspect-ratio: 2 / 3; border-radius: 9px; overflow: hidden; display: grid; place-items: center;
+  background: linear-gradient(160deg, var(--velluto-2), var(--velluto)); box-shadow: 0 0 0 1px rgba(201, 179, 255, .07) inset;
+}
+.cast-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cast-img span { font: 700 30px var(--f-disp); color: var(--testo-3); }
+.cast-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 6px; font-size: 12px; font-weight: 700; line-height: 1.25; color: var(--testo-2); overflow-wrap: anywhere; }
