@@ -24,7 +24,6 @@ const TAB_OF = { home: 'home', novita: 'home', raccolta: 'home', liste: 'home', 
 const DETAIL = new Set(['t', 'ep', 'ripasso', 'persona', 'saga', 'extra', 'collezione']);
 const KEEP_SCROLL = new Set(['home', 'novita', 'raccolta', 'liste', 'lista', 'libreria', 'saghe', 'cerca', 'prossimi']);
 let lastTab = 'home';
-let navDepth = 0;
 let currentHash = location.hash;
 
 function parse(hash) {
@@ -36,7 +35,12 @@ function parse(hash) {
 
 function renderRoute() {
   const r = parse(location.hash);
-  if (!hasGhToken() && r.name !== 'impostazioni') { location.replace('#/impostazioni'); return; }
+  if (!hasGhToken() && r.name !== 'impostazioni') {
+    try { history.replaceState(history.state, '', '#/impostazioni'); } catch { /* niente */ }
+    currentHash = location.hash;
+    renderRoute();
+    return;
+  }
   let out;
   switch (r.name) {
     case 'raccolta': out = renderCollection(r.parts[1]); break;
@@ -97,44 +101,88 @@ function scheduleRerender() {
   rerenderTimer = setTimeout(() => { lastRerender = Date.now(); rerender(); }, wait);
 }
 
-// Le schede (titolo, episodio, ripasso, regista) ritrovano lo scroll solo quando ci torni con
-// «indietro» (o «avanti») della cronologia, non quando le riapri da un link. Ogni voce nuova della
-// cronologia riceve un numero in history.state: se arrivando c'è già, è un ritorno.
-// lo scroll lo gestisce l'app: se lo ripristinasse anche il browser, quando arriva «hashchange»
+// Navigazione (27/12/2026): «indietro» (tasto e scorrimento da sinistra, che segue la cronologia del browser)
+// porta alla schermata di un livello sopra, non all'ultima guardata. Per questo:
+// - gli spostamenti di lato (episodio prima e dopo, stagioni del Ripasso, scheda della barra) **sostituiscono**
+//   la voce della cronologia (`swap`) invece di aggiungerne una;
+// - toccare un'altra scheda della barra torna prima alla radice (`toTab`);
+// - un link verso una schermata che è già sopra di te (`data-up`) ci torna, invece di aprirne una copia.
+// Ogni voce ha in history.state: `vds` (numero proprio), `d` (profondità), `trail` (gli indirizzi sopra).
+//
+// Le schede (titolo, episodio, ripasso, regista) ritrovano lo scroll solo quando ci torni con «indietro» (o
+// «avanti»), non quando le riapri da un link: se arrivando la voce ha già il suo numero, è un ritorno.
+// Lo scroll lo gestisce l'app: se lo ripristinasse anche il browser, quando arriva «hashchange»
 // la pagina che si lascia risulterebbe già spostata
 try { history.scrollRestoration = 'manual'; } catch { /* niente */ }
-let navCount = 0;
-try { history.replaceState({ vds: navCount }, ''); } catch { /* niente */ }
-function isHistoryReturn() {
-  if (history.state && history.state.vds != null) return true;
-  try { history.replaceState({ vds: ++navCount }, ''); } catch { /* niente */ }
-  return false;
+let navCount = Date.now();
+let pos = { vds: 0, d: 0, trail: [] }; // la voce in cui siamo
+function mark(d, trail, hash) {
+  pos = { vds: ++navCount, d, trail };
+  try { history.replaceState(pos, '', hash); } catch { /* niente */ }
 }
+// dopo un ricaricamento la voce tiene la sua profondità
+if (history.state?.d != null) pos = history.state; else mark(0, []);
 
 // tornando su Prossimi da un'altra scheda della barra l'ordine si rifà da capo
 const OTHER_TABS = new Set(['home', 'novita', 'raccolta', 'liste', 'lista', 'impostazioni', 'libreria', 'saghe', 'cerca']);
 
-function onHash() {
+// Passa alla schermata di location.hash; `returning` = ci si sta tornando, quindi si ritrova lo scroll.
+function show(returning) {
   if (OTHER_TABS.has(parse(location.hash).name)) resetUpcomingOrder();
   scrollMem.set(currentHash, window.scrollY);
   const hs = {};
   view.querySelectorAll('[data-scroll]').forEach((el) => { hs[el.dataset.scroll] = el.scrollLeft; });
   scrollMem.set(currentHash + '|h', hs);
-  const back = isHistoryReturn();
   currentHash = location.hash;
-  navDepth += 1;
   closeAllSheets();
   renderRoute();
   const r = parse(location.hash);
-  const keep = KEEP_SCROLL.has(r.name) || back;
+  const keep = KEEP_SCROLL.has(r.name) || returning;
   const y = keep ? scrollMem.get(currentHash) || 0 : 0;
   const savedH = scrollMem.get(currentHash + '|h') || {};
   view.querySelectorAll('[data-scroll]').forEach((el) => { if (savedH[el.dataset.scroll] != null) el.scrollLeft = savedH[el.dataset.scroll]; });
   window.scrollTo(0, y);
 }
 
+function onHash() {
+  const st = history.state;
+  if (st?.vds != null) {
+    if (st.vds === pos.vds && location.hash === currentHash) return; // già mostrata (da swap)
+    pos = st;
+    show(true);
+  } else { // voce nuova: un livello più giù
+    mark(pos.d + 1, [...pos.trail, currentHash]);
+    show(false);
+  }
+}
+
+// Spostamento di lato: stessa profondità, nessuna voce in più.
+function swap(hash) {
+  mark(pos.d, pos.trail, hash);
+  show(false);
+}
+
+// Un'altra scheda della barra: si risale fino alla radice e la si sostituisce.
+let pendingTab = null;
+function landTab() {
+  if (pendingTab == null) return;
+  const hash = pendingTab;
+  pendingTab = null;
+  if (history.state?.vds != null) pos = history.state;
+  swap(hash);
+}
+function toTab(hash) {
+  const going = pendingTab != null;
+  if (!going && pos.d <= 0) { swap(hash); return; }
+  pendingTab = hash;
+  if (going) return;
+  history.go(-pos.d);
+  setTimeout(landTab, 500); // se il browser non risale, si cambia scheda lo stesso
+}
+window.addEventListener('popstate', landTab);
+
 const go = (hash) => { location.hash = hash; };
-const back = () => { if (navDepth > 0 && history.length > 1) { navDepth -= 2; history.back(); } else location.hash = '#/home'; };
+const back = () => { if (pos.d > 0) history.back(); else swap('#/home'); };
 
 const ACTIONS = {
   ...libraryActions, ...searchActions, ...upcomingActions, ...detailActions, ...episodeActions, ...listActions, ...settingsActions, ...collezioneActions, ...newsActions, ...doveActions,
@@ -145,6 +193,14 @@ const INPUTS = { ...libraryInputs, ...searchInputs, ...listInputs };
 function ctx(ev) { return { rerender, go, back, ev }; }
 
 document.addEventListener('click', (ev) => {
+  const side = ev.target.closest('a[data-swap]'); // di lato: non allunga la cronologia
+  if (side) { ev.preventDefault(); swap(side.getAttribute('href')); return; }
+  const up = ev.target.closest('a[data-up]'); // verso una schermata già sopra: ci si torna
+  if (up) {
+    const i = pos.trail.lastIndexOf(up.getAttribute('href'));
+    if (i >= 0) { ev.preventDefault(); history.go(i - pos.d); }
+    return;
+  }
   const el = ev.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const fn = ACTIONS[el.dataset.act];
@@ -157,8 +213,9 @@ document.addEventListener('click', (ev) => {
 // va dato subito, dentro il tocco, se no Safari su iPhone non apre la tastiera.
 document.getElementById('tabs')?.addEventListener('click', (ev) => {
   const a = ev.target.closest('a[data-tab]');
-  if (!a || parse(location.hash).name !== a.dataset.tab) return;
+  if (!a) return;
   ev.preventDefault();
+  if (pendingTab != null || parse(location.hash).name !== a.dataset.tab) { toTab(a.getAttribute('href')); return; }
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (a.dataset.tab === 'cerca') {
     const box = view.querySelector('[data-input=search-q]');

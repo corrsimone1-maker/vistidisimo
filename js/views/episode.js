@@ -141,7 +141,7 @@ export function renderEpisode(id, s, e, rerender) {
       <button class="icon-btn glass" data-act="back" aria-label="Indietro">${icon.back}</button>
     </div>
     <div class="epd-head">
-      <a class="epd-show" href="#/t/tv/${id}">${show}</a>
+      <a class="epd-show" data-up href="#/t/tv/${id}">${show}</a>
       <p class="epd-code">${s === 0 ? `Speciale · Episodio ${e}` : `Stagione ${s} · Episodio ${e}`}</p>
       <h1>${name}</h1>
       <p class="epd-meta">${air ? (aired ? `Uscito il ${fmtDay(air)}` : `Esce il ${fmtDay(air)}`) : ''}${air && rt ? ' · ' : ''}${rt ? `${rt} min` : ''}</p>
@@ -151,15 +151,15 @@ export function renderEpisode(id, s, e, rerender) {
       <span class="epd-seen">${watched ? html`<b>${rw ? `Visto ${rw + 1} volte` : 'Visto'}</b>${seenOn ? html`<small>${rw ? 'la prima volta ' : ''}il ${fmtDay(seenOn)}</small>` : ''}` : html`<b>${aired ? 'Da vedere' : 'Non ancora uscito'}</b>`}${it?.pause && it.pause.s === s && it.pause.e === e ? html`<small class="pz-tag">Fermo a ${fmtClock(it.pause.t)}</small>` : ''}</span>
     </div>
     <nav class="epd-nav">
-      ${prev ? html`<a class="btn ghost" href="#/ep/${id}/${prev[0]}/${prev[1]}">${icon.back}${code(...prev)}</a>` : html`<span></span>`}
-      ${next ? html`<a class="btn ghost next" href="#/ep/${id}/${next[0]}/${next[1]}">${code(...next)}${icon.back}</a>` : html`<span></span>`}
+      ${prev ? html`<a class="btn ghost" data-swap href="#/ep/${id}/${prev[0]}/${prev[1]}">${icon.back}${code(...prev)}</a>` : html`<span></span>`}
+      ${next ? html`<a class="btn ghost next" data-swap href="#/ep/${id}/${next[0]}/${next[1]}">${code(...next)}${icon.back}</a>` : html`<span></span>`}
     </nav>
     <section class="d-sec epd-plot"><h2>Trama</h2>${plot}</section>
     ${!hidden && stills.length ? html`<section class="d-sec">
       <h2>Immagini <span class="count">${stills.length}</span></h2>
       <div class="stills">${stills.map((p, i) => html`<button class="still" data-act="ep-view" data-i="${i}" aria-label="Apri l’immagine ${i + 1}"><img loading="lazy" src="${img(p, 'w300')}" alt=""></button>`)}</div>
     </section>` : (loading && !hidden ? html`<p class="muted pad epd-loading">Carico le immagini…</p>` : '')}
-    ${watched ? html`<a class="btn ghost wide epd-rp" href="#/ripasso/${id}/${s}">${icon.list}Ripassa la stagione</a>` : ''}
+    ${watched ? html`<a class="btn ghost wide epd-rp" data-up href="#/ripasso/${id}/${s}">${icon.list}Ripassa la stagione</a>` : ''}
   </div>`;
 }
 
@@ -254,10 +254,10 @@ export function renderRipasso(id, sParam, rerender) {
 
   return html`
   ${head}
-  <a class="rp-show" href="#/t/tv/${id}">${show}</a>
+  <a class="rp-show" data-up href="#/t/tv/${id}">${show}</a>
   ${fs ? html`<p class="rp-intro">Ultimo visto <b>${code(fs, fe)}</b>${last ? `, ${agoText(last)}` : ''}</p>` : ''}
   ${seasonsSeen.length > 1 ? html`<div class="chips scroll-x rp-seasons" data-scroll="rp-seasons">
-    ${seasonsSeen.map((x) => html`<a class="chip ${x === s ? 'on' : ''}" href="#/ripasso/${id}/${x}">${x === 0 ? 'Speciali' : `Stagione ${x}`} <span>${all.filter(([y]) => y === x).length}</span></a>`)}
+    ${seasonsSeen.map((x) => html`<a class="chip ${x === s ? 'on' : ''}" data-swap href="#/ripasso/${id}/${x}">${x === 0 ? 'Speciali' : `Stagione ${x}`} <span>${all.filter(([y]) => y === x).length}</span></a>`)}
   </div>` : ''}
   ${list.length > 12 ? html`<button class="btn ghost small rp-jump" data-act="rp-end">${icon.chevron}Vai all’ultimo visto (E${list[list.length - 1][1]})</button>` : ''}
   <div class="rp-list">${list.map(card)}</div>

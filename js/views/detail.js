@@ -834,7 +834,17 @@ export const detailActions = {
     if (Array.isArray(paths) && paths.length) openViewer(paths, Math.min(paths.length - 1, Number(el.dataset.i) || 0));
   },
   'd-ep': (el) => toggleEpisode(Number(el.dataset.s), Number(el.dataset.e)),
-  'd-season': (el, { rerender }) => { const s = Number(el.dataset.s); if (cur.open.has(s)) cur.open.delete(s); else cur.open.add(s); rerender(); },
+  // una stagione aperta per volta; quella toccata resta dov'era sullo schermo anche se se ne chiude una sopra
+  'd-season': (el, { rerender }) => {
+    const s = Number(el.dataset.s);
+    const top = el.getBoundingClientRect().top;
+    const opening = !cur.open.has(s);
+    cur.open.clear();
+    if (opening) cur.open.add(s);
+    rerender();
+    const head = document.querySelector(`[data-act="d-season"][data-s="${s}"]`);
+    if (head) window.scrollBy(0, head.getBoundingClientRect().top - top);
+  },
   'd-season-all': (el) => toggleSeason(Number(el.dataset.s)),
   'd-status': () => statusSheet(),
   'd-rate': () => ratingSheet(),
