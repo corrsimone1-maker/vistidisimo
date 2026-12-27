@@ -1,7 +1,7 @@
 import { html, raw, icon, img, fmtRating, fmtDay, today, statusLabel, openSheet, confirmSheet, promptSheet, toast, kindBadge, tube, esc, fmtClock } from '../ui.js';
 import { item, metaOf, lib, putMeta, scheduleMetaSave } from '../store.js';
 import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, castOf, fetchTrailer, nonLatin, romajiFromTitles, italianDates } from '../tmdb.js';
-import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason, seasons, epAfter, noteHidden } from '../derive.js';
+import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason, seasons, epAfter, noteHidden, fillerOf } from '../derive.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
 import { titleOf, seenTitles } from './common.js';
@@ -175,9 +175,10 @@ function seasonBlock(key, it, m, s) {
         const seenOn = on ? it.eps[String(s.n)][String(e.n)] : '';
         const rw = on ? rewatchOf(it, s.n, e.n) : 0;
         const paused = it?.pause && it.pause.s === s.n && it.pause.e === e.n;
-        return html`<li class="ep ${on ? 'on' : ''} ${aired || on ? '' : 'future'} ${paused ? 'paused' : ''}">
+        const fill = fillerOf(it, s.n, e.n);
+        return html`<li class="ep ${on ? 'on' : ''} ${aired || on ? '' : 'future'} ${paused ? 'paused' : ''} ${fill ? `fill fill-${fill}` : ''}">
           <span class="ep-n">${e.n}</span>
-          <a class="ep-t" href="#/ep/${id}/${s.n}/${e.n}">${e.name || `Episodio ${e.n}`}<small>${when}${seenOn ? html` <span class="seen">visto il ${fmtDay(seenOn)}</span>` : (on ? html` <span class="seen">visto</span>` : '')}${rw ? html` · <span class="rw-tag">${rw + 1} volte</span>` : ''}${paused ? html` · <span class="pz-tag">fermo a ${fmtClock(it.pause.t)}</span>` : ''}</small></a>
+          <a class="ep-t" href="#/ep/${id}/${s.n}/${e.n}">${e.name || `Episodio ${e.n}`}<small>${fill ? html`<b class="fill-tag">${fill === 'vedi' ? 'filler da vedere' : 'filler'}</b> ` : ''}${when}${seenOn ? html` <span class="seen">visto il ${fmtDay(seenOn)}</span>` : (on ? html` <span class="seen">visto</span>` : '')}${rw ? html` · <span class="rw-tag">${rw + 1} volte</span>` : ''}${paused ? html` · <span class="pz-tag">fermo a ${fmtClock(it.pause.t)}</span>` : ''}</small></a>
           <button class="check-btn small ${on ? 'on' : ''}" data-act="d-ep" data-s="${s.n}" data-e="${e.n}" ${aired || on ? '' : 'disabled'} aria-label="${on ? 'Rivisto o non visto' : 'Segna come visto'}">${icon.check}</button>
         </li>`;
       })}

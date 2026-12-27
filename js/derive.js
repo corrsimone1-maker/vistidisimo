@@ -9,6 +9,20 @@ export function watchedCount(it, { specials = false } = {}) {
   return n;
 }
 
+// Filler segnati a mano (da Claude, su richiesta di Simo, 26/12/2026): campo `filler` dell'item,
+// { salta: { stagione: "26,101-106" }, vedi: { stagione: "196-206" } }, numeri di episodio di TMDB.
+// 'salta' = filler (rosso), 'vedi' = filler da vedere (verde), '' = non è filler.
+const inRanges = (text, n) => !!text && text.split(',').some((p) => {
+  const [a, b = a] = p.split('-').map(Number);
+  return n >= a && n <= b;
+});
+export function fillerOf(it, s, e) {
+  const f = it?.filler;
+  if (!f) return '';
+  if (inRanges(f.vedi?.[s], e)) return 'vedi';
+  return inRanges(f.salta?.[s], e) ? 'salta' : '';
+}
+
 export function isWatched(it, s, e) {
   return !!it?.eps?.[String(s)] && String(e) in it.eps[String(s)];
 }

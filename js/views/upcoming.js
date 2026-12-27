@@ -1,7 +1,7 @@
 import { html, raw, icon, img, today, fmtDayLong, daysBetween, toast, fmtClock } from '../ui.js';
 import { lib, metaOf, item, dispatch, LS } from '../store.js';
 import * as A from '../actions.js';
-import { nextEpisode, airedCount, byLast } from '../derive.js';
+import { nextEpisode, airedCount, byLast, fillerOf } from '../derive.js';
 import { fetchSeason } from '../tmdb.js';
 import { titleOf, emptyState, metaBanner } from './common.js';
 
@@ -116,6 +116,11 @@ function stableOrder(list) {
   return [...fresh, ...known];
 }
 
+// nome della serie, con «filler» accanto quando l'episodio lo è (il nome si accorcia, la scritta no)
+const showName = (title, fill) => (fill
+  ? html`<span class="ep-show with-fill"><span>${title}</span><b class="fill-tag">filler</b></span>`
+  : html`<span class="ep-show">${title}</span>`);
+
 function nextRow(key, it, m, ne, startLabel) {
   const id = Number(key.split(':')[1]);
   const sec = startLabel ? 'start' : 'next';
@@ -126,10 +131,11 @@ function nextRow(key, it, m, ne, startLabel) {
   const left = ne.left - 1;
   // lasciato a metà proprio questo episodio: al posto di «Poi ne restano…» il minuto
   const here = it.pause && it.pause.s === ne.s && it.pause.e === ne.e;
-  return html`<div class="ep-card${an.cls}" data-sec="${sec}" ${an.style ? raw(`style="${an.style}"`) : ''}>
+  const fill = fillerOf(it, ne.s, ne.e);
+  return html`<div class="ep-card${an.cls}${fill ? ` fill fill-${fill}` : ''}" data-sec="${sec}" ${an.style ? raw(`style="${an.style}"`) : ''}>
     <a class="ep-still" href="#/t/tv/${id}">${still ? html`<img loading="lazy" src="${still}" alt="">` : ''}${it.pause ? html`<span class="pc-pause"></span>` : ''}</a>
     <a class="ep-body" href="#/t/tv/${id}">
-      <span class="ep-show">${titleOf(key, it, m)}</span>
+      ${showName(titleOf(key, it, m), fill)}
       <span class="ep-code">S${ne.s} · E${ne.e}${ep?.name ? html` <em>${ep.name}</em>` : ''}</span>
       <span class="ep-left">${here ? html`<b class="pz-tag">Fermo a ${fmtClock(it.pause.t)}</b>` : (startLabel || (left > 0 ? `Poi ne restano ${left}` : 'È l’ultimo uscito'))}</span>
     </a>
@@ -182,10 +188,10 @@ function renderAiring() {
   const sub = (d) => { const n = daysBetween(t, d); return n > 1 ? `tra ${n} giorni` : ''; };
   return groups.map((g) => html`<section class="day">
     <h2 class="day-head"><span>${label(g.date)}</span><small>${sub(g.date)}</small></h2>
-    ${g.rows.map((r) => html`<a class="air-row" href="#/t/${r.k.replace(':', '/')}">
+    ${g.rows.map((r) => ({ ...r, fill: r.it.type === 'tv' ? fillerOf(r.it, r.s, r.e) : '' })).map((r) => html`<a class="air-row${r.fill ? ` fill fill-${r.fill}` : ''}" href="#/t/${r.k.replace(':', '/')}">
       ${(r.it.poster || r.m.p) ? html`<img loading="lazy" src="${img(r.it.poster || r.m.p, 'w185')}" alt="">` : html`<span class="air-ph"></span>`}
       <span class="air-body">
-        <span class="ep-show">${titleOf(r.k, r.it, r.m)}</span>
+        ${showName(titleOf(r.k, r.it, r.m), r.fill)}
         <span class="ep-code">${r.it.type === 'tv' ? html`S${r.s} · E${r.e}${r.name ? html` <em>${r.name}</em>` : ''}${r.e === 1 ? html` <b class="tag">nuova stagione</b>` : ''}` : 'Film in uscita'}</span>
       </span>
     </a>`)}
