@@ -1,7 +1,7 @@
 import { html, raw, icon, img, fmtRating, fmtDay, today, statusLabel, openSheet, confirmSheet, promptSheet, toast, kindBadge, tube, esc, fmtClock } from '../ui.js';
 import { item, metaOf, lib, putMeta, scheduleMetaSave } from '../store.js';
 import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, castOf, fetchTrailer, nonLatin, romajiFromTitles, italianDates } from '../tmdb.js';
-import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason, seasons, epAfter, noteHidden, fillerOf } from '../derive.js';
+import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason, seasons, epAfter, noteHidden, fillerOf, airedOn } from '../derive.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
 import { titleOf, seenTitles } from './common.js';
@@ -170,7 +170,7 @@ function seasonBlock(key, it, m, s) {
     body = html`<ul class="eps">
       ${eps.map((e) => {
         const on = isWatched(it, s.n, e.n);
-        const aired = loaded ? (e.air ? e.air <= today() : false) : isAired(m, s.n, e.n);
+        const aired = loaded ? (e.air ? airedOn(e.air, it?.airTime) : false) : isAired(m, s.n, e.n);
         const when = e.air ? (e.air <= today() ? fmtDay(e.air) : `Esce il ${fmtDay(e.air, { year: false })}`) : '';
         const seenOn = on ? it.eps[String(s.n)][String(e.n)] : '';
         const rw = on ? rewatchOf(it, s.n, e.n) : 0;
@@ -822,7 +822,7 @@ function toggleSeason(s) {
   const data = getSeason(id, s);
   const first = s > 0 ? epRange(m, s)[0] : 1;
   const eps = data?.eps?.length ? data.eps : Array.from({ length: sl.count }, (_, i) => ({ n: first + i, air: null }));
-  const todo = eps.filter((e) => !isWatched(it, s, e.n) && (data?.eps?.length ? (e.air && e.air <= today()) : isAired(m, s, e.n))).map((e) => [s, e.n]);
+  const todo = eps.filter((e) => !isWatched(it, s, e.n) && (data?.eps?.length ? (e.air && airedOn(e.air, it?.airTime)) : isAired(m, s, e.n))).map((e) => [s, e.n]);
   if (!todo.length) { toast('Nessun episodio uscito da segnare'); return; }
   A.markEpisodes(key, todo, info());
 }

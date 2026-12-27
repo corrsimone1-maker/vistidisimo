@@ -1,5 +1,5 @@
 import { closeAllSheets } from './ui.js';
-import { S, subscribe, loadCache, pull, flush, refreshMeta, hasGhToken, saveMeta } from './store.js';
+import { S, subscribe, loadCache, pull, flush, refreshMeta, hasGhToken, saveMeta, tickClock } from './store.js';
 import { renderHome, renderCollection } from './views/home.js';
 import { renderLibrary, libraryActions, libraryInputs } from './views/library.js';
 import { renderSearch, searchInputs, searchActions } from './views/search.js';
@@ -278,6 +278,7 @@ initReorder();
 initPosterZoom();
 subscribe(scheduleRerender);
 watchNoteWhen();
+setInterval(tickClock, 30000);
 // Rete che non risponde (4/11/2026: all'apertura «Load failed» su GitHub e tutte le locandine rotte, e restava
 // così finché non riaprivi l'app; di solito il Wi-Fi si sta ancora collegando o il telefono ha cambiato rete):
 // si riprova da soli, prima presto e poi più di rado finché l'app è aperta, subito quando il telefono dice che
@@ -306,6 +307,7 @@ function scheduleRetry() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { clearTimeout(retryTimer); flush(); saveMeta(); return; }
+  tickClock();
   retryImages();
   if (hasGhToken() && (S.sync.net || Date.now() - S.lastFetch > 60000)) { retryN = 0; retryNow(); }
 });

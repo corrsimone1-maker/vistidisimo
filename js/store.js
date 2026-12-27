@@ -6,7 +6,7 @@
 // sovrascrivono a vicenda.
 import { ghGet, ghPut, serialize, GhError } from './github.js';
 import { tmdbToken, fetchDetails, metaFromDetails, pool } from './tmdb.js';
-import { airedCount, watchedCount, isAbsolute, epRange, nextEpisode, isEnded, sameWhen } from './derive.js';
+import { airedCount, watchedCount, isAbsolute, epRange, nextEpisode, isEnded, sameWhen, effectiveMeta, airedOn } from './derive.js';
 import { today, statusLabel } from './ui.js';
 
 // Memoria del telefono (22/11/2026). localStorage è piccolo (circa 5 MB per sito, e questo sito è lo stesso di
@@ -293,7 +293,9 @@ export function dispatch(...ops) {
 
 export const lib = () => S.lib;
 export const item = (key) => S.lib?.items?.[key] || null;
-export const metaOf = (key) => S.meta.items[key] || null;
+// I dati TMDB come li vede l'app: con l'ultimo episodio uscito aggiornato alla data e all'ora di adesso.
+export const rawMeta = (key) => S.meta.items[key] || null;
+export const metaOf = (key) => effectiveMeta(rawMeta(key), item(key)?.airTime) || null;
 
 // ---------- salvataggio ----------
 let flushTimer = null;
@@ -412,6 +414,8 @@ function needsRefresh(key, it, m, now) {
   if (key.startsWith('tv:')) {
     if (m.st === 'Ended' || m.st === 'Canceled') return age > 30 * 24 * H;
     if (it && it.status === 'dropped') return age > 7 * 24 * H;
+    // data del prossimo episodio passata: TMDB sta per aggiornare, si richiede prima
+    if (m.ne && m.ne[2] && m.ne[2] < today()) return age > 2 * H;
     return age > 12 * H;
   }
   // film scaricati prima delle saghe (2/11/2026): si riscaricano una volta per sapere la saga
@@ -469,7 +473,7 @@ export function reconcileStatuses() {
   const ops = [];
   for (const [key, it] of Object.entries(S.lib?.items || {})) {
     if (it.type !== 'tv' || (it.status !== 'watching' && it.status !== 'uptodate')) continue;
-    const m = S.meta.items[key];
+    const m = metaOf(key);
     const a = airedCount(m); const w = watchedCount(it);
     if (!m || !a || !w) continue;
     let st = it.status;
@@ -478,6 +482,20 @@ export function reconcileStatuses() {
     if (st !== it.status) ops.push({ op: 'set', key, fields: { status: st }, msg: `${it.title}: ${statusLabel('tv', st).toLowerCase()}` });
   }
   if (ops.length) dispatch(...ops);
+}
+
+// Con l'app aperta un episodio può uscire mentre la guardi (mezzanotte, o l'orario `airTime`): si controlla
+// ogni mezzo minuto e al ritorno nell'app, e solo se è cambiato qualcosa si riallinea e si ridisegna.
+let clockSig = null;
+export function tickClock() {
+  if (!S.loaded || !S.lib) return;
+  const sig = today() + Object.entries(S.lib.items || {})
+    .filter(([, it]) => it.airTime).map(([k, it]) => `|${k}${airedOn(today(), it.airTime) ? 1 : 0}`).join('');
+  if (sig === clockSig) return;
+  clockSig = sig;
+  S.rev += 1;
+  if (!metaRunning) reconcileStatuses();
+  notify();
 }
 
 let metaRunning = false;

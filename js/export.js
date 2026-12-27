@@ -1,7 +1,7 @@
 // Esportazione verso altre app: CSV di Letterboxd (film) e di Simkl (film, serie e anime).
 // Il backup completo resta library.json (ogni episodio con la sua data): questi file servono
 // solo a riportare la libreria in un'app fatta da altri.
-import { lib, metaOf, putMeta, scheduleMetaSave } from './store.js';
+import { lib, metaOf, rawMeta, putMeta, scheduleMetaSave } from './store.js';
 import { fetchTvIds, pool, nonLatin, tmdbToken } from './tmdb.js';
 import { isAnime, watchedCount, furthest, lastWatchDate } from './derive.js';
 import { today } from './ui.js';
@@ -62,7 +62,7 @@ export async function ensureTvIds(onProgress = () => {}) {
   onProgress(done, todo.length);
   await pool(todo, 6, async (k) => {
     const ids = await fetchTvIds(Number(k.split(':')[1]));
-    const m = metaOf(k);
+    const m = rawMeta(k);
     if (m) putMeta(k, { ...m, ...(ids.im ? { im: ids.im } : {}), ...(ids.tvdb ? { tvdb: ids.tvdb } : { noIds: 1 }) });
     onProgress(++done, todo.length);
   });

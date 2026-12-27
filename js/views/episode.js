@@ -4,7 +4,7 @@
 import { html, raw, icon, img, fmtDay, today, daysBetween, openSheet, toast, closeAllSheets, fmtClock } from '../ui.js';
 import { item, metaOf } from '../store.js';
 import { fetchEpisode, fetchSeason, tmdbToken, genericName } from '../tmdb.js';
-import { isWatched, isAired, rewatchOf, neighbors, watchedList, lastWatchDate, furthest, nextEpisode } from '../derive.js';
+import { isWatched, isAired, rewatchOf, neighbors, watchedList, lastWatchDate, furthest, nextEpisode, airedOn } from '../derive.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
 import { titleOf, emptyState, seenTitles } from './common.js';
@@ -112,7 +112,7 @@ export function renderEpisode(id, s, e, rerender) {
   const air = data?.air || se?.air || null;
   const rt = data?.rt || se?.rt || null;
   const watched = isWatched(it, s, e);
-  const aired = air ? air <= today() : isAired(m, s, e);
+  const aired = air ? airedOn(air, it?.airTime) : isAired(m, s, e);
   const ek = `${id}:${s}:${e}`;
   const hidden = !watched && !revealed.has(ek);
   const stills = data?.stills?.length ? data.stills : (se?.still ? [se.still] : []);

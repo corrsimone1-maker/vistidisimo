@@ -128,7 +128,6 @@ function nextRow(key, it, m, ne, startLabel) {
   const season = getSeason(id, ne.s, () => repaint());
   const ep = season?.eps?.find((e) => e.n === ne.e);
   const still = ep?.still ? img(ep.still, 'w300') : ((it.backdrop || m?.b) ? img(it.backdrop || m.b, 'w300') : (it.poster || m?.p ? img(it.poster || m.p, 'w185') : ''));
-  const left = ne.left - 1;
   // lasciato a metà proprio questo episodio: al posto di «Poi ne restano…» il minuto
   const here = it.pause && it.pause.s === ne.s && it.pause.e === ne.e;
   const fill = fillerOf(it, ne.s, ne.e);
@@ -137,7 +136,7 @@ function nextRow(key, it, m, ne, startLabel) {
     <a class="ep-body" href="#/t/tv/${id}">
       ${showName(titleOf(key, it, m), fill)}
       <span class="ep-code">S${ne.s} · E${ne.e}${ep?.name ? html` <em>${ep.name}</em>` : ''}</span>
-      <span class="ep-left">${here ? html`<b class="pz-tag">Fermo a ${fmtClock(it.pause.t)}</b>` : (startLabel || (left > 0 ? `Poi ne restano ${left}` : 'È l’ultimo uscito'))}</span>
+      <span class="ep-left">${here ? html`<b class="pz-tag">Fermo a ${fmtClock(it.pause.t)}</b>` : (startLabel || (ne.last ? 'È l’ultimo uscito' : `Poi ne restano ${ne.left}`))}</span>
     </a>
     <button class="check-btn st-${it.status}" data-act="up-check" data-key="${key}" data-s="${ne.s}" data-e="${ne.e}" aria-label="Segna come visto">${icon.check}</button>
   </div>`;

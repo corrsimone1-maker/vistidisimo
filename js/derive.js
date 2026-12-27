@@ -56,6 +56,46 @@ export function epRange(m, sn) {
   return [off + 1, off + s[1]];
 }
 
+// ---- quando un episodio è uscito (27/12/2026) ----
+// Con un orario d'uscita sull'item (`airTime`, "17:30"), il giorno stesso l'episodio conta solo da quell'ora.
+const clockNow = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+export function airedOn(date, airTime) {
+  const t = today();
+  if (date !== t) return date < t;
+  return !airTime || clockNow() >= airTime;
+}
+
+// `meta.json` dice l'ultimo episodio uscito (`le`) e il prossimo (`ne`), ma TMDB li sposta anche un giorno dopo
+// l'uscita: intanto l'episodio non stava né in «In uscita» (data passata) né in «Da vedere» (non ancora in `le`).
+// Qui: passata la data (o l'orario `airTime`) il prossimo conta come uscito; prima dell'orario, un episodio di
+// oggi che TMDB dà già per uscito torna a essere il prossimo. `meta.json` non cambia.
+export function effectiveMeta(m, airTime) {
+  if (!m) return m;
+  const t = today();
+  const { ne, le } = m;
+  if (ne && ne[0] > 0 && ne[2] && airedOn(ne[2], airTime) && (ne[2] < t || airTime) && knownEpisode(m, ne[0], ne[1])) {
+    // `pend`: TMDB non ha ancora detto qual è il prossimo, quindi non si sa se la stagione è finita
+    return { ...m, le: [ne[0], ne[1], ne[2]], ne: null, pend: true };
+  }
+  if (airTime && le && le[0] > 0 && le[2] === t && !airedOn(t, airTime)) {
+    const [s, e] = le;
+    const before = seasons(m).filter((x) => x[0] < s && x[1]).pop();
+    const prev = e > epRange(m, s)[0] || !before ? [s, e - 1, null] : [before[0], epRange(m, before[0])[1], null];
+    return { ...m, le: prev, ne: [s, e, t] };
+  }
+  return m;
+}
+
+// L'episodio sta nei conteggi della stagione (numerazione normale o assoluta)? Se no, non si anticipa niente.
+function knownEpisode(m, sn, e) {
+  let off = 0;
+  for (const [n, cnt] of seasons(m)) {
+    if (n === sn) return (e >= 1 && e <= cnt) || (e > off && e <= off + cnt);
+    off += cnt;
+  }
+  return false;
+}
+
 // Episodi regolari già usciti.
 export function airedCount(m) {
   if (!m) return 0;
@@ -155,7 +195,11 @@ export function nextEpisode(it, m) {
     break;
   }
   if (!cand || !isAired(m, cand[0], cand[1])) return null;
-  return { s: cand[0], e: cand[1], left: Math.max(1, airedCount(m) - watchedCount(it)) };
+  // `left`: quanti ne restano dopo questo (i saltati prima non contano, i filler da saltare nemmeno);
+  // `last`: dopo questo non è uscito niente
+  const after = unwatchedAired(it, m).filter(([sn, en]) => sn > cand[0] || (sn === cand[0] && en > cand[1]));
+  const left = after.filter(([sn, en]) => fillerOf(it, sn, en) !== 'salta').length;
+  return { s: cand[0], e: cand[1], left, last: !after.length };
 }
 
 // Episodi regolari usciti e non visti fino a (s, e) escluso.
@@ -227,6 +271,7 @@ export function seasonAired(m, n) {
   const le = m.le && m.le[0] > 0 ? m.le : null;
   if (!le) return false;
   if (m.ne && m.ne[0] === n) return false;
+  if (m.pend && le[0] === n) return false;
   if (le[0] > n) return true;
   return le[0] === n && le[1] >= epRange(m, n)[1];
 }
