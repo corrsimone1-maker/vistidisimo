@@ -1,7 +1,7 @@
 import { html, raw, icon, img, today, fmtDayLong, daysBetween, toast, fmtClock } from '../ui.js';
 import { lib, metaOf, item, dispatch, LS } from '../store.js';
 import * as A from '../actions.js';
-import { nextEpisode, airedCount, byLast, fillerOf } from '../derive.js';
+import { nextEpisode, airedCount, byLast, fillerOf, filmStop } from '../derive.js';
 import { fetchSeason } from '../tmdb.js';
 import { titleOf, emptyState, metaBanner } from './common.js';
 
@@ -48,7 +48,9 @@ function hold(d, rerender) {
   if (motion.holds === 0 && rerender) rerender();
 }
 
-const inGoing = (it, m) => !!it && it.type === 'tv' && (it.status === 'watching' || it.status === 'uptodate') && !!nextEpisode(it, m);
+// il film a cui sei arrivato in mezzo alla serie, se non l'hai ancora visto (vedi filmStop)
+const filmDue = (it, m) => filmStop(it, m, (id) => item(`movie:${id}`)?.status === 'completed');
+const inGoing = (it, m) => !!it && it.type === 'tv' && (it.status === 'watching' || it.status === 'uptodate') && !!(nextEpisode(it, m) || filmDue(it, m));
 
 function checkEpisode(el, rerender) {
   const card = el.closest('.ep-card');
@@ -142,16 +144,30 @@ function nextRow(key, it, m, ne, startLabel) {
   </div>`;
 }
 
+// Al posto dell'episodio: rettangolo viola, niente cerchio; porta alla scheda del film.
+function filmRow(key, it, m, film) {
+  const an = animOf('next', key);
+  const href = `#/t/movie/${film.id}`;
+  return html`<div class="ep-card film-card${an.cls}" data-sec="next" ${an.style ? raw(`style="${an.style}"`) : ''}>
+    <a class="ep-still film-still" href="${href}" aria-hidden="true" tabindex="-1">${icon.film}</a>
+    <a class="ep-body" href="${href}">
+      <span class="ep-show">${titleOf(key, it, m)}</span>
+      <span class="film-go">Guarda il film</span>
+      <span class="film-name">«${film.t}»</span>
+    </a>
+  </div>`;
+}
+
 function renderNext() {
   const L = lib();
   const entries = Object.entries(L?.items || {}).map(([k, it]) => ({ k, it, m: metaOf(k) })).filter((x) => x.it.type === 'tv');
   const going = entries.filter((x) => x.it.status === 'watching' || x.it.status === 'uptodate')
-    .map((x) => ({ ...x, ne: nextEpisode(x.it, x.m) })).filter((x) => x.ne).sort(byLast);
+    .map((x) => ({ ...x, ne: nextEpisode(x.it, x.m), film: filmDue(x.it, x.m) })).filter((x) => x.ne || x.film).sort(byLast);
   const goingShown = stableOrder(going);
   const start = entries.filter((x) => x.it.status === 'planned' && x.m && airedCount(x.m) > 0)
     .map((x) => ({ ...x, ne: { s: 1, e: 1, left: airedCount(x.m) } })).sort((a, b) => (b.it.added || '').localeCompare(a.it.added || ''));
   const out = [];
-  if (goingShown.length) out.push(html`<div class="ep-list">${goingShown.map((x) => nextRow(x.k, x.it, x.m, x.ne))}</div>`);
+  if (goingShown.length) out.push(html`<div class="ep-list">${goingShown.map((x) => (x.film ? filmRow(x.k, x.it, x.m, x.film) : nextRow(x.k, x.it, x.m, x.ne)))}</div>`);
   else out.push(emptyState('Sei in pari con tutto', 'Quando escono episodi nuovi delle serie che segui li trovi qui.'));
   if (start.length) {
     out.push(html`<h2 class="section-title">Da iniziare <span>${start.length}</span></h2>`);

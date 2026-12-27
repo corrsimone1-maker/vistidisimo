@@ -23,6 +23,25 @@ export function fillerOf(it, s, e) {
   return inRanges(f.salta?.[s], e) ? 'salta' : '';
 }
 
+// Film da vedere in mezzo a una serie (chiesto da Simo il 27/12/2026; li scrive Claude in library.json):
+// campo `films` dell'item = [{ s, e, id, t }] = «dopo l'episodio S·E guarda il film `id` (TMDB), titolo `t`»,
+// con la numerazione di TMDB. Il film è fatto quando è «Visto» nella sua scheda.
+export const filmsAt = (it, s, e) => (it?.films || []).filter((f) => f.s === s && f.e === e);
+
+// Il film a cui sei arrivato (per «Da vedere»): il primo non visto dal punto in cui sei in poi, se quel punto
+// è uscito e prima non ti manca niente (i filler da saltare non contano). Segnare un episodio successivo lo
+// scavalca. `isSeen(id)` = quel film è già visto.
+export function filmStop(it, m, isSeen) {
+  if (!m || !it?.films?.length || (it.status !== 'watching' && it.status !== 'uptodate')) return null;
+  const [fs, fe] = furthest(it);
+  const after = (s, e) => s > fs || (s === fs && e > fe);
+  const film = [...it.films].sort((a, b) => a.s - b.s || a.e - b.e)
+    .find((f) => !isSeen(f.id) && (after(f.s, f.e) || (f.s === fs && f.e === fe)));
+  if (!film || !isAired(m, film.s, film.e)) return null;
+  const missing = unwatchedAired(it, m).some(([s, e]) => after(s, e) && (s < film.s || (s === film.s && e <= film.e)) && fillerOf(it, s, e) !== 'salta');
+  return missing ? null : film;
+}
+
 export function isWatched(it, s, e) {
   return !!it?.eps?.[String(s)] && String(e) in it.eps[String(s)];
 }

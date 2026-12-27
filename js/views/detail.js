@@ -1,7 +1,7 @@
 import { html, raw, icon, img, fmtRating, fmtDay, today, statusLabel, openSheet, confirmSheet, promptSheet, toast, kindBadge, tube, esc, fmtClock } from '../ui.js';
 import { item, metaOf, lib, putMeta, scheduleMetaSave } from '../store.js';
 import { fetchDetails, fetchImages, metaFromDetails, tmdbToken, movieDirectors, castOf, fetchTrailer, nonLatin, romajiFromTitles, italianDates } from '../tmdb.js';
-import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason, seasons, epAfter, noteHidden, fillerOf, airedOn } from '../derive.js';
+import { isAnime, isAnimeResult, spanishBy, progress, isWatched, isAired, epRange, watchedCount, airedCount, rewatchOf, furthest, unwatchedAired, seasonTimes, seriesTimes, waitSeason, seasons, epAfter, noteHidden, fillerOf, airedOn, filmsAt } from '../derive.js';
 import * as A from '../actions.js';
 import { getSeason } from './upcoming.js';
 import { titleOf, seenTitles } from './common.js';
@@ -156,6 +156,14 @@ function seasonEpisodes(id, s, count) {
   return { eps: Array.from({ length: count }, (_, i) => ({ n: first + i, name: '', air: null })), loaded: false };
 }
 
+// «Guarda il film» tra un episodio e l'altro (campo `films`); quando il film è visto si spegne.
+function filmLine(f) {
+  const seen = item(`movie:${f.id}`)?.status === 'completed';
+  return html`<li class="ep-film ${seen ? 'seen' : ''}"><a href="#/t/movie/${f.id}">
+    ${icon.film}<span><small>${seen ? 'Film visto' : 'Guarda il film'}</small>«${f.t}»</span>${seen ? icon.check : ''}
+  </a></li>`;
+}
+
 function seasonBlock(key, it, m, s) {
   const id = Number(key.split(':')[1]);
   const watched = Object.keys(it?.eps?.[String(s.n)] || {}).length;
@@ -180,7 +188,7 @@ function seasonBlock(key, it, m, s) {
           <span class="ep-n">${e.n}</span>
           <a class="ep-t" href="#/ep/${id}/${s.n}/${e.n}">${e.name || `Episodio ${e.n}`}<small>${fill ? html`<b class="fill-tag">${fill === 'vedi' ? 'filler da vedere' : 'filler'}</b> ` : ''}${when}${seenOn ? html` <span class="seen">visto il ${fmtDay(seenOn)}</span>` : (on ? html` <span class="seen">visto</span>` : '')}${rw ? html` · <span class="rw-tag">${rw + 1} volte</span>` : ''}${paused ? html` · <span class="pz-tag">fermo a ${fmtClock(it.pause.t)}</span>` : ''}</small></a>
           <button class="check-btn small ${on ? 'on' : ''}" data-act="d-ep" data-s="${s.n}" data-e="${e.n}" ${aired || on ? '' : 'disabled'} aria-label="${on ? 'Rivisto o non visto' : 'Segna come visto'}">${icon.check}</button>
-        </li>`;
+        </li>${filmsAt(it, s.n, e.n).map(filmLine)}`;
       })}
       ${!loaded && tmdbToken() ? html`<li class="ep muted">Carico gli episodi…</li>` : ''}
     </ul>

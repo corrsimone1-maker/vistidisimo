@@ -381,6 +381,19 @@ svg { width: 22px; height: 22px; flex: none; }
 .check-btn.small { width: 34px; height: 34px; }
 .check-btn.small svg { width: 17px; height: 17px; }
 .check-btn .x-n { font: 800 12.5px/1 var(--f-disp); letter-spacing: -.03em; }
+/* film da vedere in mezzo a una serie: rettangolo viola in «Da vedere» e tra gli episodi */
+.ep-card.film-card { grid-template-columns: 112px 1fr; background: color-mix(in srgb, var(--st-completed) 26%, var(--velluto)); box-shadow: inset 0 0 0 1.5px var(--st-completed); }
+.film-still { display: grid; place-items: center; background: color-mix(in srgb, var(--st-completed) 22%, var(--velluto-2)); color: var(--lilla); }
+.film-still svg { width: 30px; height: 30px; }
+.film-go { font-size: 12px; font-weight: 800; color: var(--lilla); }
+.film-name { font-size: 13px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ep-film { margin: 4px -8px; }
+.ep-film a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; background: color-mix(in srgb, var(--st-completed) 24%, transparent); box-shadow: inset 0 0 0 1.5px var(--st-completed); font-weight: 700; font-size: 14px; }
+.ep-film a > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ep-film small { display: block; font-size: 12px; font-weight: 800; color: var(--lilla); }
+.ep-film svg { width: 20px; height: 20px; flex: none; color: var(--lilla); }
+.ep-film.seen a { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-completed) 45%, transparent); color: var(--testo-3); }
+.ep-film.seen small { color: var(--testo-3); }
 .day { padding: 0 var(--gut); margin-bottom: 18px; }
 .day-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font: 650 15px var(--f-disp); letter-spacing: -.02em; }
 .day-head span::first-letter { text-transform: uppercase; }
